@@ -45,6 +45,7 @@ fun SettingsScreen(
     onModeChange: (ThemeMode) -> Unit,
     onOpenAccount: () -> Unit,
     onOpenApi: () -> Unit,
+    onOpenSystem: () -> Unit,
 ) {
     val colors = IslandTheme.colors
     val context = LocalContext.current.applicationContext
@@ -54,10 +55,6 @@ fun SettingsScreen(
     var themeSheet by remember { mutableStateOf(false) }
     var toastOn by remember { mutableStateOf(false) }
     var toastText by remember { mutableStateOf("") }
-    val soon: () -> Unit = {
-        toastText = "下一次更新开放"
-        toastOn = true
-    }
     val shownName = settingsDisplayName(name)
 
     Box(Modifier.fillMaxSize()) {
@@ -93,7 +90,7 @@ fun SettingsScreen(
                     glyph = SettingsGlyph.GEAR,
                     tint = colors.gray,
                     divider = false,
-                    onClick = soon,
+                    onClick = onOpenSystem,
                 )
             }
         }

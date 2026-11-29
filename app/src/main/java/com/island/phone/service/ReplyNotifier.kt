@@ -15,6 +15,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.island.phone.MainActivity
 import com.island.phone.R
+import com.island.phone.data.settings.SystemPrefsStore
 
 object ReplyNotifier {
     const val RUNNING_ID = 1001
@@ -73,6 +74,7 @@ object ReplyNotifier {
     @SuppressLint("MissingPermission")
     private fun post(context: Context, taskId: String, title: String, text: String) {
         ensureChannels(context)
+        if (!SystemPrefsStore.notifyDoneEnabled(context)) return
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED

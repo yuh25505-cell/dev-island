@@ -47,7 +47,7 @@ document.getElementById('btn').onclick = function () {
 - 变量 `let` `const` `var`，箭头函数，模板字符串，解构，展开，`?.`，`??`，`async` 和 `await`。
 - 数学 `Math`，日期 `Date`，`JSON`，数组和字符串的常用方法，`Object.keys` `Object.values` `Object.entries` `Object.assign`。
 - 定时器 `setTimeout` `setInterval`，动画帧 `requestAnimationFrame`。
-- 读手机真实数据 `device`，见第 9 章。
+- 读手机真实数据（电量、手机信息、天气）`device`，见第 9 章。
 - 暂时不支持：`class`、正则表达式（像 /abc/ 这种写法）、`Map`、`Set`、`Symbol`、生成器、联网。
 - `console.log` 在组件里看不到。想看结果，用 `widget.toast('内容')`，或者写到元素的文字里。
 - `alert` 会变成一条提示，`confirm` 永远返回 true，`prompt` 返回空。
@@ -271,8 +271,8 @@ var title = root.dataset.title;
 - 两个可以一起用：可填内容放初始资料，存档放运行中变化的状态。
 
 ## 9. 读取手机真实数据
-组件可以读手机本身的数据，比如真实电量、手机型号、剩余空间。这些数据来自手机，不是岛屿机里的内容，所以做电量卡、手机信息卡都可以。
-读这些数据不需要给岛屿机额外开权限。脚本里直接用全局的 `device`，不需要先 `onReady`。
+组件可以读手机本身的数据，比如真实电量、手机型号、剩余空间、当地天气。这些数据来自手机和网络，不是岛屿机里的内容，所以做电量卡、手机信息卡、天气卡都可以。
+脚本里直接用全局的 `device`，不需要先 `onReady`。电量和手机信息不需要任何权限；天气要联网，定位是可选的（见下面）。
 ### 电量 device.getBattery()
 调用后马上拿到一个对象（不是 Promise，不用 `await`）：
 ```js
@@ -301,13 +301,59 @@ var i = device.getInfo();
 // i.memoryTotal  内存总量，单位 GB
 // i.memoryFree   内存剩余，单位 GB
 ```
+### 天气 device.getWeather()
+同样马上拿到一个对象。天气是岛屿机自己在后台定位、联网查询、存起来的，脚本拿到的是现成结果，不用也不能自己联网。
+```js
+var w = device.getWeather();
+// w.available    有没有天气数据，true 或 false
+// w.status       "ok" 正常，"loading" 正在查，"error" 查不到（没网或失败）
+// w.permission   用户有没有允许定位，true 或 false
+// w.precise      true 表示用手机定位，false 表示按网络地址大概定位（只到城市）
+// w.temperature  现在的温度，单位摄氏度，整数
+// w.condition    天气文字：晴、多云、阴、雾、小雨、中雨、大雨、冻雨、阵雨、暴雨、小雪、中雪、大雪、雪、阵雪、雷阵雨
+// w.code         天气代码（数字），一般用不到
+// w.min          今天最低温度
+// w.max          今天最高温度
+// w.air          空气质量文字：优、良、轻度污染、中度污染、重度污染、严重污染，查不到是空字符串
+// w.aqi          空气质量数字，查不到是 -1
+// w.city         地点名，比如 天河区，查不到是空字符串
+// w.updated      上次更新的时间（毫秒时间戳）
+// w.isDay        现在是不是白天，true 或 false
+```
+还有 `device.requestLocation()`：没允许定位时，弹出系统的「允许定位」提示。已经允许了，或者弹出了提示，返回 true；弹不出来返回 false。
+- 第一次用的时候还没有数据，`w.available` 是 false，过几秒再读就有了。所以要用 `setInterval` 每 5 秒读一次，只是读现成结果，不耗流量。
+- 数据每 15 分钟自动更新一次。上次的结果存在手机里，重新打开 App 马上就有。
+- 没允许定位时，按网络地址大概定位到城市，天气照样能看，只是不够精确。想更精确，可以让用户点一下组件，脚本里调用 `device.requestLocation()`。
+- 点击在桌面编辑模式下不生效，组件库里的预览也不能点。
+- 要有网络。没网时显示上次的结果，一次都没成功过的话 `w.status` 是 "error"。
+- 数据来源：天气和空气质量来自 Open-Meteo，地点名来自 BigDataCloud，没允许定位时的大概位置来自 ipwho.is。查询时会把位置发给它们。
+- 空气质量用的是美国标准，数字和国内的天气软件可能对不上。
+```js
+var cityEl = document.getElementById('city');
+var tempEl = document.getElementById('temp');
+function render() {
+  var w = device.getWeather();
+  if (!w.available) {
+    tempEl.textContent = '--';
+    cityEl.textContent = w.status === 'error' ? '读取失败' : '加载中';
+    return;
+  }
+  tempEl.textContent = w.temperature;
+  cityEl.textContent = w.city || '当前位置';
+}
+document.getElementById('card').onclick = function () {
+  if (!device.getWeather().permission) device.requestLocation();
+};
+render();
+setInterval(render, 5000);
+```
 ### 要注意
-- 数据不会自己刷新。想让电量一直是最新的，用 `setInterval` 每隔一会儿再读一次（比如 30 秒）。
-- 组件不在桌面显示时，定时器不会跑；回到桌面后会马上再读一次最新的。
-- 读不到的数字项是 -1，文字项是空字符串。电量先看 `b.available`，是 false 就显示「--」。
-- 组件库、编辑页的预览里读到的也是手机当前的真实数据。
+- 电量和手机信息不会自己刷新。想让电量一直是最新的，用 `setInterval` 每隔一会儿再读一次（比如 30 秒）。
+- 组件不在桌面显示时，定时器不会跑，回到桌面后才会接着按定时再读。
+- 读不到的数字项是 -1（天气的温度读不到是 -999），文字项是空字符串。电量先看 `b.available`，天气先看 `w.available`，是 false 就显示「--」。
+- 组件库、编辑页的预览里读到的也是真实数据。
 - 这些数据只能读，不能改。
-- `device` 只给这几项，不能读通讯录、相册、位置、联网这类内容。
+- `device` 只给这几项，不能读通讯录、相册、联网这类内容。
 ### 例子：电量卡（2×2）
 ```html
 <div class="bat">
@@ -394,7 +440,7 @@ ISLAND-WIDGET-V1
 - `fields` 和 `images` 没有就写空的 `[]`。
 
 ## 12. 限制与常见错误
-- 组件不能联网，`fetch` 会报错。不能读岛屿机里的其他数据、不能跳转页面、不能弹出新窗口。手机数据只有第 9 章的 `device` 这几项。
+- 组件自己不能联网，`fetch` 会报错。不能读岛屿机里的其他数据、不能跳转页面、不能弹出新窗口。手机和天气数据只有第 9 章的 `device` 这几项。
 - 浏览器里的 `IndexedDB`、`cookie` 没有，要存东西请用 `widget` 存档。
 - 超出外框的内容会被裁掉。
 - 网页结构、样式、脚本每一栏最多 20 万字。画布最大 4000×4000 像素。
@@ -409,6 +455,8 @@ ISLAND-WIDGET-V1
 - `:active` 没有反应：给元素加一行 `onclick`。
 - 读 `widget.isDark` 想拿最新的日夜间：请用 `widget.onThemeChange`。
 - 电量显示一直不变：`device.getBattery()` 只读一次，要放进 `setInterval` 里反复读。
+- 天气一直是「加载中」：第一次查需要几秒，要用 `setInterval` 反复读；一直不出来请检查手机有没有网。
+- 脚本里用到的元素，网页结构里要写上对应的 `id`，不然脚本会报错。
 
 ## 13. 常用例子
 ### 13.1 头像卡（2×2）
@@ -559,8 +607,8 @@ widget.onReady(async function () {
   };
 });
 ```
-### 13.5 电量卡
-完整的例子在第 9 章最后，可以直接复制使用。
+### 13.5 电量卡和天气卡
+电量卡的完整例子在第 9 章最后，可以直接复制使用。天气卡的读取写法也在第 9 章。
 ### 13.6 经期记录（4×2，用户填内容）
 可填内容：`lastPeriodStart`（上次日期，默认 2026-11-01）、`cycleDays`（周期天数，默认 28）、`themeColor`（主题色，默认 #d34d74）。
 ```html
@@ -657,7 +705,8 @@ if (isNaN(last)) {
 4. {{ }} 在脚本里不会被替换。脚本要读用户填的内容，请先放进元素的 data- 属性，再用 dataset 读。
 5. 需要保存的数据用 widget.setState 和 widget.getState，读取放进 widget.onReady 里。
 6. 日间和夜间都要好看，颜色用 light-dark(日间值, 夜间值)。
-7. 需要读手机电量用 device.getBattery()，读手机型号、剩余空间用 device.getInfo()，它们直接返回对象，要显示最新的值就放进 setInterval 里反复读。
+7. 需要读手机电量用 device.getBattery()，读手机型号、剩余空间用 device.getInfo()，读天气用 device.getWeather()，它们直接返回对象，要显示最新的值就放进 setInterval 里反复读。天气第一次没有数据（available 是 false）时要显示「加载中」。
+8. 脚本里用到的元素，网页结构里都要写上对应的 id。
 我想要的组件是：（在这里写）
 ```
 想让 AI 直接给你一份能导入的内容，就再加一句「请按第 11 章的导入格式输出」，把它复制下来，在组件库点「导入」，选「从剪贴板导入」。
@@ -671,5 +720,6 @@ if (isNaN(last)) {
 - 要让用户填资料：用可填内容和 `{{名称}}`。
 - 要记住东西：用 `widget.setState` 和 `widget.getState`。
 - 要读手机电量、型号、剩余空间：用 `device.getBattery()` 和 `device.getInfo()`。
+- 要读当地天气：用 `device.getWeather()`，要让用户开定位就调用 `device.requestLocation()`。
 - 日间夜间两套颜色：用 `light-dark()`。
 - 要分享：导出，别人导入。

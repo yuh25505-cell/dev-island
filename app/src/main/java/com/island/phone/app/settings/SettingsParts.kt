@@ -100,14 +100,16 @@ fun SettingsPage(
                 .statusBarsPadding()
                 .height(44.dp),
         ) {
-            Box(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(0.5.dp)
-                    .alpha(progress)
-                    .background(colors.separator),
-            )
+            if (largeTitle) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(0.5.dp)
+                        .alpha(progress)
+                        .background(colors.separator),
+                )
+            }
             Box(Modifier.fillMaxSize().alpha(progress), contentAlignment = Alignment.Center) {
                 BasicText(
                     text = title,

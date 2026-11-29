@@ -21,6 +21,7 @@ import com.island.phone.app.settings.api.ApiPresetEditScreen
 import com.island.phone.app.settings.api.ApiPresetsScreen
 import com.island.phone.app.settings.system.BackgroundActivityScreen
 import com.island.phone.app.settings.system.BackupScreen
+import com.island.phone.app.settings.system.RingtoneScreen
 import com.island.phone.app.settings.system.StorageScreen
 import com.island.phone.app.settings.system.SystemNotifyScreen
 import com.island.phone.app.settings.system.SystemSettingsScreen
@@ -86,7 +87,11 @@ fun IslandApp(mode: ThemeMode, onModeChange: (ThemeMode) -> Unit) {
                     onOpenBackup = { navigator.push(Route.SystemBackup) },
                     onOpenStorage = { navigator.push(Route.SystemStorage) },
                 )
-                Route.SystemNotify -> SystemNotifyScreen(onBack = { navigator.pop() })
+                Route.SystemNotify -> SystemNotifyScreen(
+                    onBack = { navigator.pop() },
+                    onOpenRingtone = { navigator.push(Route.SystemRingtone) },
+                )
+                Route.SystemRingtone -> RingtoneScreen(onBack = { navigator.pop() })
                 Route.SystemBackground -> BackgroundActivityScreen(onBack = { navigator.pop() })
                 Route.SystemBackup -> BackupScreen(onBack = { navigator.pop() })
                 Route.SystemStorage -> StorageScreen(onBack = { navigator.pop() })

@@ -11,6 +11,7 @@ sealed interface Route {
     data class ApiModelPick(val kindKey: String) : Route
     data object SystemSettings : Route
     data object SystemNotify : Route
+    data object SystemRingtone : Route
     data object SystemBackground : Route
     data object SystemBackup : Route
     data object SystemStorage : Route

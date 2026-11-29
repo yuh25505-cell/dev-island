@@ -7,9 +7,11 @@
     <string name="cancel">取消</string>
     <string name="reply_channel_running">正在回复</string>
     <string name="reply_channel_done">回复通知</string>
+    <string name="reply_channel_done_custom">回复通知（自选铃声）</string>
     <string name="reply_running_text">正在回复中…</string>
     <string name="reply_running_count">正在回复中（%d）</string>
     <string name="reply_failed_text">回复失败，点开查看</string>
+    <string name="reply_test_text">这是一条测试消息，收到了就说明通知正常</string>
     <string name="boot_line_1">请让这座孤岛</string>
     <string name="boot_line_2">因你们而拥有属于它的故事</string>
 </resources>

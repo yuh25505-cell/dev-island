@@ -42,10 +42,15 @@ internal object CwLibrary {
         persist()
     }
 
+    // 马上写进手机文件（文件很小），这样就算后面程序出问题闪退，导入的组件也不会丢
     private fun persist() {
         val s = store ?: return
         val snap = defs.toList()
-        cwIo.execute { s.save(snap) }
+        try {
+            s.save(snap)
+        } catch (e: Exception) {
+            // 写不进去下次再存
+        }
     }
 }
 

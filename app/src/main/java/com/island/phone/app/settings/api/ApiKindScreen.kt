@@ -44,7 +44,7 @@ import java.util.Locale
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
 
-private enum class KindField { URL, KEY, MODEL, NEW_PRESET }
+private enum class KindField { URL, KEY, GID, MODEL, NEW_PRESET }
 
 @Composable
 fun ApiKindScreen(
@@ -106,6 +106,7 @@ fun ApiKindScreen(
                     model = cfg.model.trim(),
                     stream = cfg.stream,
                     temperature = cfg.temperature,
+                    groupId = cfg.groupId.trim(),
                 )
                 val error = try {
                     if (kind.chatLike) {
@@ -134,18 +135,21 @@ fun ApiKindScreen(
     val fieldLabel = when (field) {
         KindField.URL -> "接口地址"
         KindField.KEY -> "密钥"
+        KindField.GID -> "GID"
         KindField.MODEL -> "模型"
         KindField.NEW_PRESET -> "预设名称"
     }
     val fieldMax = when (field) {
         KindField.URL -> 300
         KindField.KEY -> 300
+        KindField.GID -> 100
         KindField.MODEL -> 100
         KindField.NEW_PRESET -> 30
     }
     val fieldValue = when (field) {
         KindField.URL -> cfg.baseUrl
         KindField.KEY -> cfg.apiKey
+        KindField.GID -> cfg.groupId
         KindField.MODEL -> cfg.model
         KindField.NEW_PRESET -> ""
     }
@@ -178,6 +182,11 @@ fun ApiKindScreen(
                 ) { openField(KindField.URL) }
                 SettingsRow(title = "密钥", value = if (cfg.apiKey.isBlank()) "未填写" else "已填写") {
                     openField(KindField.KEY)
+                }
+                if (kind == ApiKind.MINIMAX) {
+                    SettingsRow(title = "GID", value = if (cfg.groupId.isBlank()) "未填写" else "已填写") {
+                        openField(KindField.GID)
+                    }
                 }
                 SettingsRow(
                     title = "模型",
@@ -332,6 +341,7 @@ fun ApiKindScreen(
                 when (field) {
                     KindField.URL -> save(cfg.copy(baseUrl = text))
                     KindField.KEY -> save(cfg.copy(apiKey = text))
+                    KindField.GID -> save(cfg.copy(groupId = text))
                     KindField.MODEL -> save(cfg.copy(model = text))
                     KindField.NEW_PRESET -> if (text.isNotBlank()) {
                         val id = UUID.randomUUID().toString()

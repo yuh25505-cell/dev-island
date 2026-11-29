@@ -12,6 +12,8 @@ import androidx.compose.ui.Modifier
 import com.island.phone.app.boot.BootScreen
 import com.island.phone.app.home.HomeScreen
 import com.island.phone.app.lock.LockScreen
+import com.island.phone.app.settings.AccountScreen
+import com.island.phone.app.settings.SettingsScreen
 import com.island.phone.core.nav.IslandNavHost
 import com.island.phone.core.nav.IslandNavigator
 import com.island.phone.core.nav.Route
@@ -25,7 +27,19 @@ fun IslandApp(mode: ThemeMode, onModeChange: (ThemeMode) -> Unit) {
     Box(Modifier.fillMaxSize()) {
         IslandNavHost(navigator) { route ->
             when (route) {
-                Route.Home -> HomeScreen(mode = mode, onModeChange = onModeChange)
+                Route.Home -> HomeScreen(
+                    mode = mode,
+                    onModeChange = onModeChange,
+                    onOpenApp = { iconName ->
+                        if (iconName == "Setup") navigator.push(Route.Settings)
+                    },
+                )
+                Route.Settings -> SettingsScreen(
+                    mode = mode,
+                    onModeChange = onModeChange,
+                    onOpenAccount = { navigator.push(Route.Account) },
+                )
+                Route.Account -> AccountScreen(onBack = { navigator.pop() })
             }
         }
         if (locked) {

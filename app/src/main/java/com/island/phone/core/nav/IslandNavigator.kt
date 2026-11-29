@@ -8,6 +8,7 @@ class IslandNavigator(start: Route) {
     val canPop: Boolean get() = stack.size > 1
 
     fun push(route: Route) {
+        if (stack.last() == route) return
         stack.add(route)
     }
 

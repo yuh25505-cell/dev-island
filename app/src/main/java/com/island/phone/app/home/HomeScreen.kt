@@ -28,13 +28,17 @@ import com.island.phone.ui.dialog.IosActionSheet
 import com.island.phone.ui.dialog.SheetAction
 
 @Composable
-fun HomeScreen(mode: ThemeMode, onModeChange: (ThemeMode) -> Unit) {
+fun HomeScreen(
+    mode: ThemeMode,
+    onModeChange: (ThemeMode) -> Unit,
+    onOpenApp: (String) -> Unit = {},
+) {
     val colors = IslandTheme.colors
     // 日间/夜间/跟随系统的选择弹窗和按钮保留着，主屏幕不再显示按钮，等外观 App 做好后改从那里打开
     var sheetVisible by remember { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize().background(colors.background)) {
-        HomePager(Modifier.fillMaxSize())
+        HomePager(Modifier.fillMaxSize(), onOpenApp = onOpenApp)
 
         IosActionSheet(
             visible = sheetVisible,

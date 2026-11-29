@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -39,29 +40,35 @@ fun IslandNavHost(
         val stack = navigator.stack
         val topIndex = stack.lastIndex
 
-        if (topIndex > 0) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { translationX = -widthPx * 0.3f * (1f - dragProgress) },
-            ) {
-                content(stack[topIndex - 1])
+        // 每个页面按自己的名字固定位置，打开新页面再返回时，下面的页面状态（比如主屏幕停在第几页）不会丢
+        stack.forEachIndexed { index, route ->
+            key(route) {
+                val isTop = index == topIndex
+                val isUnder = index == topIndex - 1
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            translationX = when {
+                                isTop && topIndex > 0 -> widthPx * dragProgress
+                                isUnder -> -widthPx * 0.3f * (1f - dragProgress)
+                                else -> 0f
+                            }
+                            alpha = if (isTop || isUnder) 1f else 0f
+                        }
+                        .background(colors.background),
+                ) {
+                    content(route)
+                }
+                if (isUnder) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { alpha = 1f - dragProgress }
+                            .background(colors.scrim),
+                    )
+                }
             }
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = 1f - dragProgress }
-                    .background(colors.scrim),
-            )
-        }
-
-        Box(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer { translationX = widthPx * dragProgress }
-                .background(colors.background),
-        ) {
-            content(stack[topIndex])
         }
     }
 }

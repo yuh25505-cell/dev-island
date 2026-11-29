@@ -14,6 +14,10 @@ import com.island.phone.app.home.HomeScreen
 import com.island.phone.app.lock.LockScreen
 import com.island.phone.app.settings.AccountScreen
 import com.island.phone.app.settings.SettingsScreen
+import com.island.phone.app.settings.api.ApiKindScreen
+import com.island.phone.app.settings.api.ApiListScreen
+import com.island.phone.app.settings.api.ApiPresetEditScreen
+import com.island.phone.app.settings.api.ApiPresetsScreen
 import com.island.phone.core.nav.IslandNavHost
 import com.island.phone.core.nav.IslandNavigator
 import com.island.phone.core.nav.Route
@@ -38,8 +42,27 @@ fun IslandApp(mode: ThemeMode, onModeChange: (ThemeMode) -> Unit) {
                     mode = mode,
                     onModeChange = onModeChange,
                     onOpenAccount = { navigator.push(Route.Account) },
+                    onOpenApi = { navigator.push(Route.ApiList) },
                 )
                 Route.Account -> AccountScreen(onBack = { navigator.pop() })
+                Route.ApiList -> ApiListScreen(
+                    onBack = { navigator.pop() },
+                    onOpenPresets = { navigator.push(Route.ApiPresets) },
+                    onOpenKind = { key -> navigator.push(Route.ApiKindPage(key)) },
+                )
+                Route.ApiPresets -> ApiPresetsScreen(
+                    onBack = { navigator.pop() },
+                    onOpenEdit = { id -> navigator.push(Route.ApiPresetEdit(id)) },
+                )
+                is Route.ApiKindPage -> ApiKindScreen(
+                    kindKey = route.kindKey,
+                    onBack = { navigator.pop() },
+                    onOpenPresets = { navigator.push(Route.ApiPresets) },
+                )
+                is Route.ApiPresetEdit -> ApiPresetEditScreen(
+                    id = route.id,
+                    onBack = { navigator.pop() },
+                )
             }
         }
         if (locked) {

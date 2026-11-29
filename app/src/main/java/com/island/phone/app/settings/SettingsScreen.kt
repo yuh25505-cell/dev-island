@@ -44,6 +44,7 @@ fun SettingsScreen(
     mode: ThemeMode,
     onModeChange: (ThemeMode) -> Unit,
     onOpenAccount: () -> Unit,
+    onOpenApi: () -> Unit,
 ) {
     val colors = IslandTheme.colors
     val context = LocalContext.current.applicationContext
@@ -85,7 +86,7 @@ fun SettingsScreen(
                     title = "API 设置",
                     glyph = SettingsGlyph.API,
                     tint = colors.indigo,
-                    onClick = soon,
+                    onClick = onOpenApi,
                 )
                 SettingsRow(
                     title = "系统设置",

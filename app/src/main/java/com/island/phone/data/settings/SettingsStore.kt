@@ -9,7 +9,7 @@ import com.island.phone.core.theme.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-private val Context.settingsDataStore by preferencesDataStore(name = "settings")
+internal val Context.settingsDataStore by preferencesDataStore(name = "settings")
 
 class SettingsStore(private val context: Context) {
     private val themeKey = stringPreferencesKey("theme_mode")

@@ -40,9 +40,9 @@ fun IslandNavHost(
         val stack = navigator.stack
         val topIndex = stack.lastIndex
 
-        // 每个页面按自己的名字固定位置，打开新页面再返回时，下面的页面状态（比如主屏幕停在第几页）不会丢
+        // 每个页面按「第几层 + 页面」固定位置，打开新页面再返回时，下面页面的状态（比如主屏幕停在第几页）不会丢
         stack.forEachIndexed { index, route ->
-            key(route) {
+            key(index to route) {
                 val isTop = index == topIndex
                 val isUnder = index == topIndex - 1
                 Box(

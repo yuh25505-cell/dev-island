@@ -11,6 +11,7 @@ import android.graphics.Typeface as AndroidTypeface
 object AppearanceFonts {
     private val single = HashMap<String, AndroidTypeface>()
     private val previews = HashMap<String, FontFamily>()
+    private var original: AndroidTypeface? = null
 
     @Synchronized
     fun load(path: String): AndroidTypeface? {
@@ -37,13 +38,14 @@ object AppearanceFonts {
         previews.remove(path)
     }
 
-    // 把系统默认字体换成用户选的字体。必须在界面第一次显示文字之前调用，换字体后要重新打开 App 才会全部生效
+    // 把系统默认字体换成用户选的字体，随时可以调用，换完界面会马上刷新。两个都没选就还原成系统自带字体
     @Synchronized
     fun applyDefault(textPath: String, emojiPath: String) {
+        if (original == null) original = AndroidTypeface.DEFAULT
         val wanted = if (Build.VERSION.SDK_INT >= 29) listOf(textPath, emojiPath) else listOf(textPath)
         val paths = wanted.filter { it.isNotBlank() && File(it).isFile }
-        if (paths.isEmpty()) return
-        val tf = build(paths) ?: return
+        val tf = if (paths.isEmpty()) original else (build(paths) ?: original)
+        if (tf == null) return
         try {
             val field = AndroidTypeface::class.java.getDeclaredField("DEFAULT")
             field.isAccessible = true

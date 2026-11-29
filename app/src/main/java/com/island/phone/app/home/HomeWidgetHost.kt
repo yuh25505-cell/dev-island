@@ -63,6 +63,7 @@ internal fun HomeWidgetBody(
                 )
                 PhotoWidget(sources = sources, captions = captions, onClick = { if (!editing) onEdit(EditTarget.PHOTO) })
             }
+            HomeWidgetKind.CUSTOM -> HomeCustomWidgetBody(item = item, editing = editing)
         }
     }
 }

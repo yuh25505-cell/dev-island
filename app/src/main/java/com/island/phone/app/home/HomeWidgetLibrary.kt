@@ -34,6 +34,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -93,6 +94,7 @@ private fun LibraryBody(
     var pendRows by remember { mutableStateOf(2) }
     var menuId by remember { mutableStateOf<String?>(null) }
     var editingId by remember { mutableStateOf<String?>(null) }
+    var guideOpen by remember { mutableStateOf(false) }
     var step by remember { mutableStateOf(0) }
     var alertVisible by remember { mutableStateOf(false) }
     var alertTitle by remember { mutableStateOf("") }
@@ -213,6 +215,7 @@ private fun LibraryBody(
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     val cellW = (maxWidth - 32.dp) / HOME_COLUMNS
                     LazyColumn(Modifier.fillMaxSize()) {
+                        item { LibGuideRow { guideOpen = true } }
                         item { LibSection("内置组件") }
                         items(HomeWidgetKind.values().filter { it != HomeWidgetKind.CUSTOM }, key = { "b_" + it.name }) { kind ->
                             val item = HomeCatalog.items[HomeCatalog.widgetBaseId(kind)] as? HomeWidgetItem
@@ -403,6 +406,10 @@ private fun LibraryBody(
         if (ed != null) {
             HomeWidgetEditor(defId = ed, onBack = { editingId = null })
         }
+
+        if (guideOpen) {
+            HomeWidgetGuide(onBack = { guideOpen = false })
+        }
     }
 }
 
@@ -417,6 +424,32 @@ private fun LibTextButton(text: String, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         BasicText(text, style = TextStyle(color = colors.accent, fontSize = 16.sp))
+    }
+}
+
+@Composable
+private fun LibGuideRow(onClick: () -> Unit) {
+    val colors = IslandTheme.colors
+    Row(
+        Modifier
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(colors.secondaryBackground)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+            .height(48.dp)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BasicText(
+            text = "自定义组件教程",
+            modifier = Modifier.weight(1f),
+            style = TextStyle(color = colors.label, fontSize = 16.sp),
+        )
+        BasicText(
+            text = "›",
+            style = TextStyle(color = colors.secondaryLabel, fontSize = 20.sp),
+        )
     }
 }
 

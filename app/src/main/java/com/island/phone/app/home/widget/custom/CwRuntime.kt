@@ -165,6 +165,8 @@ internal class CwRuntime(
     private val onSave: (String) -> Unit,
     private val onToast: (String) -> Unit,
     private val onReload: () -> Unit,
+    canvasMaker: ((CwRuntime, DomNode) -> JsObject?)? = null,
+    private val canvasResizer: ((CwRuntime, DomNode) -> Unit)? = null,
 ) {
     val interp = Interp()
     val docRoot = DomNode("#root")
@@ -174,7 +176,7 @@ internal class CwRuntime(
     val animEpoch = HashMap<DomNode, Int>()
     var version = 0
     var onChange: (() -> Unit)? = null
-    var canvasFactory: ((DomNode) -> JsObject?)? = null
+    var canvasFactory: ((DomNode) -> JsObject?)? = canvasMaker?.let { m -> { n: DomNode -> m(this, n) } }
     var sheet: Stylesheet = Stylesheet.Empty
         private set
     var dark: Boolean = cfg.dark
@@ -598,6 +600,11 @@ internal class CwRuntime(
             "offsetWidth", "clientWidth", "scrollWidth" -> return (sizes[n]?.get(0) ?: if (n === body) cfg.widthDp else 0f).toDouble()
             "offsetHeight", "clientHeight", "scrollHeight" -> return (sizes[n]?.get(1) ?: if (n === body) cfg.heightDp else 0f).toDouble()
             "offsetLeft", "offsetTop", "scrollLeft", "scrollTop" -> return 0.0
+            "width", "height" -> {
+                if (n.tag == "canvas") {
+                    return n.attrs[name]?.trim()?.toDoubleOrNull() ?: (if (name == "width") 300.0 else 150.0)
+                }
+            }
         }
         val attr = HandlerAttrs[name]
         if (attr != null) return n.attrs[attr] ?: ""
@@ -648,6 +655,15 @@ internal class CwRuntime(
                 invalidate()
                 return true
             }
+            "width", "height" -> {
+                if (n.tag == "canvas") {
+                    val v = toNum(value)
+                    n.attrs[name] = (if (v.isNaN() || v < 0.0) 0 else v.toInt()).toString()
+                    canvasResizer?.invoke(this, n)
+                    invalidate()
+                    return true
+                }
+            }
         }
         val attr = HandlerAttrs[name]
         if (attr != null) {
@@ -683,6 +699,7 @@ internal class CwRuntime(
                     n.style.clear()
                     for (d in parseDeclarations(v)) n.style[d.prop] = d.value
                 }
+                if (n.tag == "canvas" && (k == "width" || k == "height")) canvasResizer?.invoke(this, n)
                 invalidate()
                 Undefined
             }

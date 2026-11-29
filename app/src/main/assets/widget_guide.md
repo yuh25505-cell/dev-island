@@ -103,23 +103,24 @@ document.getElementById('btn').onclick = function () {
 
 ## 4. 图片
 图片不直接写在代码里，而是用占位名，让用户自己换。
-- 编辑页「用户可换的图片」点「添加」，先填图片名称（英文、数字、下划线，比如 avatar），再填显示的名字（给用户看的，比如 头像）。
+- 编辑页「用户可换的图片」点「添加」，先填图片名称（英文、数字、下划线，比如 poster），再填显示的名字（给用户看的，比如 海报）。
 - 在网页结构或样式里用 `{{名称}}` 引用。
 - 图片是桌面上这个组件自己选的：桌面编辑模式点组件右上角按钮，选「组件内容」，选相册图片或填图片链接，再保存。
 - 没选图片时 `{{名称}}` 是空的。组件库和编辑页的预览里也没有图片。
 ```html
-<div class="photo" style="background-image: url({{bg}})">
-  <img src="{{avatar}}" class="round">
+<div class="top">
+  <img src="{{stamp}}" class="stamp">
+  <div class="title">周末去哪玩</div>
 </div>
 ```
 ```css
-.header {
-  background: url({{banner}}) center/cover no-repeat;
+.top {
+  background: url({{wallpaper}}) center/cover no-repeat;
 }
-.round {
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
+.stamp {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
   object-fit: cover;
 }
 ```
@@ -130,13 +131,13 @@ document.getElementById('btn').onclick = function () {
 ## 5. 互动与动画
 ### 只靠样式
 ```css
-.btn { transition: transform .15s; }
-.btn:active { transform: scale(.95); background: pink; }
-@keyframes float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-4px); }
+.chip { transition: transform .15s, background .15s; }
+.chip:active { transform: scale(.92); background: #ffd6e0; }
+@keyframes breathe {
+  0%, 100% { transform: scale(1); opacity: .6; }
+  50% { transform: scale(1.12); opacity: 1; }
 }
-.star { animation: float 2s ease-in-out infinite; }
+.dot { animation: breathe 3s ease-in-out infinite; }
 ```
 `:active` 只在「带点击脚本」的元素上才有按下效果：元素自己，或者它里面的元素，要写过 `onclick` 之类的脚本。想让一个元素有按下效果又不做别的事，写一行空的就行：
 ```js
@@ -160,15 +161,16 @@ box.addEventListener('click', function (e) {
 - 桌面编辑模式下点击会被屏蔽（这样才能拖动和删除），退出编辑模式后恢复。组件库里的预览不能点，编辑页里的预览可以点。
 ### 定时器和即时更新
 ```html
-<div id="clock"></div>
+<div id="hello"></div>
 ```
 ```js
-var el = document.getElementById('clock');
-function tick() {
-  el.textContent = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+var el = document.getElementById('hello');
+function update() {
+  var h = new Date().getHours();
+  el.textContent = h < 6 ? '夜深了' : h < 12 ? '早上好' : h < 18 ? '下午好' : '晚上好';
 }
-tick();
-setInterval(tick, 1000);
+update();
+setInterval(update, 60000);
 ```
 ### 改样式、增删元素
 ```js
@@ -183,63 +185,65 @@ el.innerHTML = '<b>直接换内容</b>';
 ```
 还能用 `querySelector`、`querySelectorAll`、`closest`、`remove`、`setAttribute`、`dataset` 等常用方法。
 ### 再次播放一个动画
-给元素重新设置一次 `animation` 就会重新播放：
+给元素重新设置一次 `animation` 就会重新播放。下面是点一下左右抖一下：
+```css
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+```
 ```js
-var wish = document.getElementById('wish');
-wish.style.animation = 'none';
-requestAnimationFrame(function () {
-  wish.style.animation = 'pop .5s ease';
-});
+var card = document.getElementById('card');
+card.onclick = function () {
+  card.style.animation = 'none';
+  requestAnimationFrame(function () {
+    card.style.animation = 'shake .4s ease';
+  });
+};
 ```
 ### 画布 canvas
+下面画一个会自己转圈的进度环：
 ```html
-<canvas id="c"></canvas>
+<canvas id="ring"></canvas>
 ```
 ```css
-canvas { display: block; width: 100%; height: 100%; }
+canvas { display: block; }
 ```
 ```js
-var c = document.getElementById('c');
-var w = widget.width;
-var h = widget.height;
-c.width = w;
-c.height = h;
+var c = document.getElementById('ring');
+var S = Math.min(widget.width, widget.height);
+c.width = S;
+c.height = S;
+c.style.width = S + 'px';
+c.style.height = S + 'px';
 var ctx = c.getContext('2d');
 var dark = widget.isDark;
 widget.onThemeChange(function (d) { dark = d; });
-function draw(t) {
-  ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = dark ? '#ff9ec4' : '#ff5d9e';
+var p = 0;
+function draw() {
+  var r = S / 2;
+  ctx.clearRect(0, 0, S, S);
+  ctx.lineWidth = S * 0.1;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = dark ? '#3a3a3c' : '#e5e5ea';
   ctx.beginPath();
-  ctx.arc(w / 2, h / 2, Math.min(w, h) / 4 + Math.sin(t / 400) * 8, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.arc(r, r, r * 0.8, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = '#34c759';
+  ctx.beginPath();
+  ctx.arc(r, r, r * 0.8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p);
+  ctx.stroke();
+  p = p >= 1 ? 0 : p + 0.005;
   requestAnimationFrame(draw);
 }
 requestAnimationFrame(draw);
 ```
-- `canvas` 的 `width`、`height` 属性是画布的像素大小，样式里的宽高是显示大小。
-- 想固定画布大小（比如做一个小图标），可以在脚本里同时设置属性和样式：
-```js
-var S = 64;
-var icon = document.getElementById('icon');
-icon.width = S;
-icon.height = S;
-icon.style.width = S + 'px';
-icon.style.height = S + 'px';
-```
+- `canvas` 的 `width`、`height` 属性是画布的像素大小，样式里的宽高是显示大小。上面的写法是两个一起设成同样的数。
 - 能用的画法：`fillRect` `strokeRect` `clearRect`；路径 `beginPath` `moveTo` `lineTo` `arc` `arcTo` `ellipse` `rect` `roundRect` `quadraticCurveTo` `bezierCurveTo` `closePath`，再 `fill` `stroke` `clip`；文字 `fillText` `strokeText` `measureText`；变换 `translate` `rotate` `scale` `transform` `setTransform` `save` `restore`；渐变 `createLinearGradient` `createRadialGradient`；还有阴影、虚线、`globalAlpha`、`globalCompositeOperation`。
-- 画整圆用 `arc(x, y, r, 0, Math.PI * 2)`。如果你的岛屿机版本低于 0.1.41，整圆会画不出来，可以拆成两个半圆，在新旧版本里都能用：
-```js
-function circ(c, x, y, r) {
-  c.arc(x, y, r, 0, Math.PI);
-  c.arc(x, y, r, Math.PI, Math.PI * 2);
-}
-ctx.beginPath();
-circ(ctx, 50, 50, 20);
-ctx.fill();
-```
+- 画圆用 `arc(x, y, r, 0, Math.PI * 2)`。
+- 圆环进度：`arc` 从 `-Math.PI / 2`（正上方）开始，画到 `-Math.PI / 2 + Math.PI * 2 * 进度`，再把 `lineCap` 设成 `'round'` 就是圆头。
 - 想「挖掉」一块（比如做月牙、做图钉中间的孔）：先画好形状，再把 `globalCompositeOperation` 设成 `'destination-out'`，画要挖掉的形状，最后改回 `'source-over'`。
-- 圆环进度：用 `arc` 从 `-Math.PI / 2`（正上方）开始，画到 `-Math.PI / 2 + Math.PI * 2 * 进度`，再把 `lineCap` 设成 `'round'` 就是圆头。
 - 不支持：`drawImage`、`getImageData`、图案填充。
 
 ## 6. 存档（计数器、记录）
@@ -252,14 +256,19 @@ ctx.fill();
 - `widget.clearState()`：清空全部。
 - `localStorage` 和 `sessionStorage` 也能用，存在同一份存档里，只能存文字。
 值可以是数字、文字、true/false、数组、对象，不能是函数。
+```html
+<div id="tone">点我换颜色</div>
+```
 ```js
+var colors = ['#ff6b6b', '#4dabf7', '#51cf66', '#ffd43b'];
 widget.onReady(async function () {
-  var count = (await widget.getState('count')) ?? 0;
-  document.getElementById('n').textContent = count;
-  document.getElementById('c').onclick = function () {
-    count += 1;
-    document.getElementById('n').textContent = count;
-    widget.setState('count', count);
+  var i = (await widget.getState('tone')) ?? 0;
+  var el = document.getElementById('tone');
+  el.style.background = colors[i];
+  el.onclick = function () {
+    i = (i + 1) % colors.length;
+    el.style.background = colors[i];
+    widget.setState('tone', i);
   };
 });
 ```
@@ -291,7 +300,7 @@ widget.onReady(async function () {
 - `window.matchMedia('(prefers-color-scheme: dark)').matches` 每次调用都是最新的。
 
 ## 8. 让用户填内容
-做生日倒数、纪念日、经期记录这类要用户填自己数据的组件，不用让用户去改代码，用「用户可填的内容」。
+做昵称卡、座右铭卡、目标倒数这类要用户填自己内容的组件，不用让用户去改代码，用「用户可填的内容」。
 ### 作者怎么设置
 - 编辑页「用户可填的内容」点「添加」，分三步填：内容名称（英文、数字、下划线、横线）、显示的名字、默认内容。
 - 在网页结构和样式里写 `{{内容名称}}`，会被换成用户填的文字。
@@ -304,15 +313,15 @@ widget.onReady(async function () {
 - 填进去的都是文字。日期让用户填成 `2026-06-01` 这样，数字就填数字，颜色填成 `#d34d74` 这样。
 - `{{内容名称}}` 只在网页结构和样式里有效，脚本里不会被替换。脚本要用的话，先放进元素的 `data-` 属性，再用 `dataset` 读：
 ```html
-<div id="root" data-target="{{target}}" data-title="{{title}}"></div>
+<div id="root" data-nickname="{{nickname}}" data-motto="{{motto}}"></div>
 ```
 ```js
 var root = document.getElementById('root');
-var target = root.dataset.target;
-var title = root.dataset.title;
+var nickname = root.dataset.nickname;
+var motto = root.dataset.motto;
 ```
 ### 用「可填内容」还是用「存档」
-- 用户要手动输入的资料（生日、目标、称呼、主题色）：用可填内容。
+- 用户要手动输入的资料（昵称、目标、称呼、主题色）：用可填内容。
 - 组件自己累积的数据（点击次数、累计时长、连续打卡天数）：用存档。
 - 两个可以一起用：可填内容放初始资料，存档放运行中变化的状态。
 
@@ -506,242 +515,292 @@ ISLAND-WIDGET-V1
 - 天气一直是「加载中」：第一次查需要几秒，要用 `setInterval` 反复读；一直不出来请检查手机有没有网。
 - 脚本里用到的元素，网页结构里要写上对应的 `id`，不然脚本会报错，后面的内容也不会显示。
 - 做了「正方形」组件，但和内置组件对不齐：桌面格子不是正方形，请用第 2 章的写法，取较短的边当边长并贴在左上角。
-- 画布里的圆画不出来（只剩半截或空白）：如果岛屿机版本低于 0.1.41，整圆要拆成两个半圆，见第 5 章。
 
 ## 13. 常用例子
-### 13.1 头像卡（2×2）
-可填内容：`name`（默认 Doris）、`sub`（默认 2025#1104）。可换的图片：`img1`。
+### 13.1 拍立得相框（2×2）
+可换的图片：`photo`。可填内容：`caption`（默认 今天也要开心）。
 ```html
-<div class="card">
-  <div class="avatar" style="background-image: url({{img1}})"></div>
-  <div class="name">{{name}}</div>
-  <div class="sub">{{sub}}</div>
+<div class="polaroid">
+  <div class="pic" style="background-image: url({{photo}})"></div>
+  <div class="cap">{{caption}}</div>
 </div>
 ```
 ```css
-.card {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  border-radius: 20px;
-  background: linear-gradient(135deg, light-dark(#ffffff, #2c2c2e), light-dark(#f8f0ff, #3a3340));
-}
-.avatar {
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: #8884 center/cover no-repeat;
-  box-shadow: 0 2px 8px rgba(0,0,0,.15);
-}
-.name { font-size: 14px; font-weight: 700; }
-.sub { font-size: 10px; letter-spacing: 1px; opacity: .5; }
-```
-### 13.2 倒数日（4×2）
-可填内容：`title`（默认 距离见面）、`target`（默认 2026-12-31）。
-```html
-<div class="cd">
-  <div class="label">{{title}}</div>
-  <div class="days"><span id="n">0</span> 天</div>
-  <div class="date" id="date" data-target="{{target}}"></div>
-</div>
-```
-```css
-.cd {
+.polaroid {
   width: 100%;
   height: 100%;
   box-sizing: border-box;
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 4px;
-  border-radius: 20px;
-  background: light-dark(#ffeef3, #3a2a30);
-}
-.label { font-size: 11px; opacity: .6; }
-.days { font-size: 28px; font-weight: 800; color: light-dark(#d34d74, #ff8fb0); }
-.days span { font-size: 40px; }
-.date { font-size: 10px; opacity: .5; }
-```
-```js
-var dateEl = document.getElementById('date');
-var targetText = dateEl.dataset.target;
-var target = new Date(targetText).getTime();
-dateEl.textContent = '目标日 ' + targetText;
-function render() {
-  var days = Math.max(0, Math.ceil((target - Date.now()) / 86400000));
-  document.getElementById('n').textContent = isNaN(days) ? '?' : days;
-}
-render();
-setInterval(render, 60000);
-```
-### 13.3 许愿瓶（2×2）
-```html
-<div class="bottle" id="bottle">
-  <div class="emoji">🍾</div>
-  <div class="hint">点我许愿</div>
-  <div class="wish" id="wish">✨</div>
-</div>
-```
-```css
-.bottle {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  border-radius: 20px;
-  background: light-dark(#e8f4ff, #26323f);
-  transition: transform .2s;
-}
-.bottle:active { transform: scale(.95); }
-.emoji { font-size: 36px; }
-.hint { font-size: 10px; opacity: .6; }
-.wish { font-size: 12px; font-weight: 700; min-height: 16px; }
-@keyframes pop {
-  0% { transform: scale(0); }
-  60% { transform: scale(1.3); }
-  100% { transform: scale(1); }
-}
-```
-```js
-var wishes = ['今天会很顺利', '多喝水', '早点睡', '吃点好吃的', '抱一下'];
-var wish = document.getElementById('wish');
-document.getElementById('bottle').onclick = function () {
-  wish.textContent = wishes[Math.floor(Math.random() * wishes.length)];
-  wish.style.animation = 'none';
-  requestAnimationFrame(function () {
-    wish.style.animation = 'pop .5s ease';
-  });
-};
-```
-### 13.4 打卡计数器（2×2，带存档）
-```html
-<div class="counter" id="c">
-  <div class="num" id="n">0</div>
-  <div class="hint">点我打卡</div>
-</div>
-```
-```css
-.counter {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  border-radius: 20px;
-  background: linear-gradient(135deg, light-dark(#fffbe6, #3b3520), light-dark(#ffe7b2, #4a3f1f));
-  transition: transform .15s;
-}
-.counter:active { transform: scale(.95); }
-.num { font-size: 32px; font-weight: 800; color: light-dark(#b87a1a, #ffcf70); }
-.hint { font-size: 11px; opacity: .6; }
-```
-```js
-widget.onReady(async function () {
-  var count = (await widget.getState('count')) ?? 0;
-  var n = document.getElementById('n');
-  n.textContent = count;
-  document.getElementById('c').onclick = function () {
-    count += 1;
-    n.textContent = count;
-    widget.setState('count', count);
-  };
-});
-```
-### 13.5 电量卡和天气卡
-电量卡的完整例子在第 9 章最后，可以直接复制使用。天气卡的读取写法也在第 9 章。想做成和内置组件对齐的正方形卡片，外层按第 2 章的写法包一层。
-### 13.6 经期记录（4×2，用户填内容）
-可填内容：`lastPeriodStart`（上次日期，默认 2026-11-01）、`cycleDays`（周期天数，默认 28）、`themeColor`（主题色，默认 #d34d74）。
-```html
-<div class="period" id="root" data-last="{{lastPeriodStart}}" data-cycle="{{cycleDays}}" style="--accent: {{themeColor}}">
-  <div class="title">经期记录</div>
-  <div class="big"><span id="days">--</span> <span class="unit">天</span></div>
-  <div class="sub" id="sub">--</div>
-</div>
-```
-```css
-.period {
-  width: 100%;
-  height: 100%;
-  box-sizing: border-box;
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 4px;
-  border-radius: 20px;
-  background: linear-gradient(135deg, light-dark(#fff5f7, #3a2a30), light-dark(#ffe7ed, #442a33));
-}
-.title { font-size: 11px; color: var(--accent); opacity: .8; letter-spacing: 1px; }
-.big { font-size: 36px; font-weight: 800; color: var(--accent); }
-.unit { font-size: 14px; font-weight: 600; }
-.sub { font-size: 10px; opacity: .6; }
-```
-```js
-var root = document.getElementById('root');
-var last = new Date(root.dataset.last).getTime();
-var cycle = Number(root.dataset.cycle) || 28;
-var daysEl = document.getElementById('days');
-var subEl = document.getElementById('sub');
-if (isNaN(last)) {
-  daysEl.textContent = '?';
-  subEl.textContent = '请先填上次日期';
-} else {
-  var next = last + cycle * 86400000;
-  var days = Math.ceil((next - Date.now()) / 86400000);
-  daysEl.textContent = Math.abs(days);
-  subEl.textContent = days < 0
-    ? '已推迟 ' + Math.abs(days) + ' 天 · 周期 ' + cycle + ' 天'
-    : '预计 ' + new Date(next).toLocaleDateString() + ' · 周期 ' + cycle + ' 天';
-}
-```
-### 13.7 多图相册（4×4）
-可换的图片：`cover`、`img1`、`img2`、`img3`、`img4`。
-```html
-<div class="album">
-  <div class="main" style="background-image: url({{cover}})"></div>
-  <div class="thumbs">
-    <div class="t" style="background-image: url({{img1}})"></div>
-    <div class="t" style="background-image: url({{img2}})"></div>
-    <div class="t" style="background-image: url({{img3}})"></div>
-    <div class="t" style="background-image: url({{img4}})"></div>
-  </div>
-</div>
-```
-```css
-.album {
-  width: 100%;
-  height: 100%;
-  box-sizing: border-box;
-  padding: 10px;
+  padding: 10px 10px 8px;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  border-radius: 12px;
+  background: light-dark(#ffffff, #2c2c2e);
+  box-shadow: 0 2px 10px rgba(0,0,0,.15);
 }
-.main {
+.pic {
   flex: 1;
-  border-radius: 16px;
+  border-radius: 6px;
   background: #8883 center/cover no-repeat;
 }
-.thumbs {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
+.cap {
+  height: 22px;
+  line-height: 22px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: light-dark(#444444, #e5e5ea);
+}
+```
+### 13.2 今年进度条（4×1）
+不需要用户填任何东西，自己算今年过了多少。
+```html
+<div class="year">
+  <div class="row"><span id="name">--</span><span id="pct">0%</span></div>
+  <div class="track"><div class="bar" id="bar"></div></div>
+  <div class="left" id="left"></div>
+</div>
+```
+```css
+.year {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 20px;
+  background: light-dark(#f2f6ff, #222a3a);
+}
+.row { display: flex; flex-direction: row; justify-content: space-between; font-size: 14px; font-weight: 700; }
+.track { height: 10px; border-radius: 5px; overflow: hidden; background: light-dark(#00000014, #ffffff1f); }
+.bar { height: 100%; width: 0%; border-radius: 5px; background: linear-gradient(90deg, #5ac8fa, #0a84ff); }
+.left { font-size: 11px; opacity: .6; }
+```
+```js
+var y = new Date().getFullYear();
+var start = new Date(y, 0, 1).getTime();
+var end = new Date(y + 1, 0, 1).getTime();
+function render() {
+  var t = Date.now();
+  var p = (t - start) / (end - start);
+  var days = Math.ceil((end - t) / 86400000);
+  document.getElementById('name').textContent = y + ' 年';
+  document.getElementById('pct').textContent = Math.floor(p * 100) + '%';
+  document.getElementById('bar').style.width = (p * 100) + '%';
+  document.getElementById('left').textContent = '还剩 ' + days + ' 天';
+}
+render();
+setInterval(render, 3600000);
+```
+### 13.3 喝水记录（2×2，存档加可填内容）
+可填内容：`goal`（每天目标杯数，默认 8）。点一下加一杯，每天自动从 0 开始。
+```html
+<div class="water" id="water" data-goal="{{goal}}">
+  <div class="title">今日喝水</div>
+  <div class="num"><span id="n">0</span> / <span id="g"></span> 杯</div>
+  <div class="cups" id="cups"></div>
+  <div class="hint">点一下加一杯</div>
+</div>
+```
+```css
+.water {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
   gap: 6px;
-  height: 60px;
+  border-radius: 20px;
+  background: light-dark(#e8f7ff, #1f3340);
+  transition: transform .15s;
 }
-.t {
-  border-radius: 10px;
-  background: #8883 center/cover no-repeat;
+.water:active { transform: scale(.97); }
+.title { font-size: 11px; opacity: .6; }
+.num { font-size: 22px; font-weight: 800; color: light-dark(#0a84ff, #64d2ff); }
+.cups { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.cup { width: 10px; height: 14px; border-radius: 3px; background: light-dark(#00000022, #ffffff2a); }
+.cup.on { background: #0a84ff; }
+.hint { font-size: 10px; opacity: .5; }
+```
+```js
+var root = document.getElementById('water');
+var goal = Math.max(1, Math.min(20, Number(root.dataset.goal) || 8));
+var d = new Date();
+var day = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+var count = 0;
+document.getElementById('g').textContent = goal;
+var cupsEl = document.getElementById('cups');
+var cups = [];
+for (var i = 0; i < goal; i++) {
+  var cup = document.createElement('div');
+  cup.classList.add('cup');
+  cupsEl.appendChild(cup);
+  cups.push(cup);
 }
+function render() {
+  document.getElementById('n').textContent = count;
+  for (var j = 0; j < cups.length; j++) {
+    if (j < count) cups[j].classList.add('on');
+    else cups[j].classList.remove('on');
+  }
+}
+widget.onReady(async function () {
+  var saved = await widget.getAllState();
+  if (saved.day === day) count = saved.count ?? 0;
+  render();
+});
+root.onclick = function () {
+  count += 1;
+  render();
+  widget.setState('day', day);
+  widget.setState('count', count);
+};
+```
+### 13.4 迷你时钟（2×2，画布）
+整个时钟都画在画布上，背景是圆角正方形，和内置组件对齐。
+```html
+<canvas id="clock"></canvas>
+```
+```css
+* { margin: 0; padding: 0; }
+canvas { display: block; }
+```
+```js
+var c = document.getElementById('clock');
+var S = Math.min(widget.width, widget.height);
+c.width = S;
+c.height = S;
+c.style.width = S + 'px';
+c.style.height = S + 'px';
+var ctx = c.getContext('2d');
+var dark = widget.isDark;
+widget.onThemeChange(function (v) {
+  dark = v;
+  draw();
+});
+function hand(angle, len, width, color) {
+  var r = S / 2;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(r, r);
+  ctx.lineTo(r + Math.sin(angle) * len, r - Math.cos(angle) * len);
+  ctx.stroke();
+}
+function draw() {
+  var r = S / 2;
+  var now = new Date();
+  var h = now.getHours() % 12 + now.getMinutes() / 60;
+  var m = now.getMinutes() + now.getSeconds() / 60;
+  var fg = dark ? '#f2f2f7' : '#1c1c1e';
+  ctx.clearRect(0, 0, S, S);
+  ctx.fillStyle = dark ? '#2c2c2e' : '#ffffff';
+  ctx.beginPath();
+  ctx.roundRect(0, 0, S, S, S * 0.22);
+  ctx.fill();
+  ctx.fillStyle = fg;
+  for (var i = 0; i < 12; i++) {
+    var a = i * Math.PI / 6;
+    ctx.beginPath();
+    ctx.arc(r + Math.sin(a) * r * 0.78, r - Math.cos(a) * r * 0.78, i % 3 === 0 ? S * 0.018 : S * 0.01, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  hand(h * Math.PI / 6, r * 0.45, S * 0.04, fg);
+  hand(m * Math.PI / 30, r * 0.66, S * 0.025, fg);
+  ctx.fillStyle = '#ff9500';
+  ctx.beginPath();
+  ctx.arc(r, r, S * 0.03, 0, Math.PI * 2);
+  ctx.fill();
+}
+draw();
+setInterval(draw, 1000);
+```
+### 13.5 电量卡和天气卡
+电量卡的完整例子在第 9 章最后，可以直接复制使用。天气卡的读取写法也在第 9 章。想做成和内置组件对齐的正方形卡片，外层按第 2 章的写法包一层。
+### 13.6 一周习惯打卡（4×2，存档加可填内容）
+可填内容：`habit`（习惯名称，默认 早起）、`color`（打卡颜色，默认 #34c759）。点一下某天就打卡，再点取消，每周一自动重置。
+```html
+<div class="habit" id="root" data-color="{{color}}">
+  <div class="head"><span class="name">{{habit}}</span><span class="total" id="total"></span></div>
+  <div class="days" id="days"></div>
+</div>
+```
+```css
+.habit {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-radius: 20px;
+  background: light-dark(#f7f7f9, #262628);
+}
+.head { display: flex; flex-direction: row; justify-content: space-between; align-items: center; }
+.name { font-size: 16px; font-weight: 800; }
+.total { font-size: 12px; opacity: .6; }
+.days { display: flex; flex-direction: row; justify-content: space-between; }
+.day { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11px; }
+.dot { width: 34px; height: 34px; border-radius: 17px; background: light-dark(#00000014, #ffffff1f); }
+.dot.on { background: var(--accent); }
+```
+```js
+var root = document.getElementById('root');
+root.style.setProperty('--accent', root.dataset.color || '#34c759');
+var names = ['一', '二', '三', '四', '五', '六', '日'];
+var now = new Date();
+var todayIdx = (now.getDay() + 6) % 7;
+var monday = new Date(now.getTime() - todayIdx * 86400000);
+var weekId = monday.getFullYear() + '-' + (monday.getMonth() + 1) + '-' + monday.getDate();
+var done = [false, false, false, false, false, false, false];
+var dots = [];
+var daysEl = document.getElementById('days');
+function render() {
+  var total = 0;
+  for (var i = 0; i < 7; i++) {
+    if (done[i]) {
+      dots[i].classList.add('on');
+      total += 1;
+    } else {
+      dots[i].classList.remove('on');
+    }
+  }
+  document.getElementById('total').textContent = '本周 ' + total + ' / 7';
+}
+names.forEach(function (n, i) {
+  var box = document.createElement('div');
+  box.classList.add('day');
+  var dot = document.createElement('div');
+  dot.classList.add('dot');
+  var label = document.createElement('div');
+  label.textContent = n;
+  box.appendChild(dot);
+  box.appendChild(label);
+  daysEl.appendChild(box);
+  dots.push(dot);
+  box.onclick = function () {
+    done[i] = !done[i];
+    render();
+    widget.setState('week', weekId);
+    widget.setState('done', done);
+  };
+});
+widget.onReady(async function () {
+  var saved = await widget.getAllState();
+  if (saved.week === weekId && saved.done) done = saved.done;
+  render();
+});
 ```
 
 ## 14. 让 AI 帮你写
@@ -758,7 +817,6 @@ if (isNaN(last)) {
 7. 需要读手机电量用 device.getBattery()，读手机型号、剩余空间用 device.getInfo()，读天气用 device.getWeather()，它们直接返回对象，要显示最新的值就放进 setInterval 里反复读。天气第一次没有数据（available 是 false）时要显示「加载中」。
 8. 脚本里用到的元素，网页结构里都要写上对应的 id。
 9. 如果要做成正方形卡片：桌面格子不是正方形，请用外层 wrap 加 card 的写法，边长取 Math.min(widget.width, widget.height)，贴左上角，圆角取边长的 22%，字号和间距都按边长乘比例来算。
-10. 画布里画整圆，请拆成两个半圆（先 arc 0 到 Math.PI，再 arc Math.PI 到 Math.PI * 2）。
 我想要的组件是：（在这里写）
 ```
 想让 AI 直接给你一份能导入的内容，就再加一句「请按第 11 章的导入格式输出」，把它复制下来，在组件库点「导入」，选「从剪贴板导入」。

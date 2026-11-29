@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.sp
 import com.island.phone.IslandApplication
 import com.island.phone.R
 import com.island.phone.app.settings.api.rememberApiKindConfigs
-import com.island.phone.app.settings.api.rememberApiPresets
 import com.island.phone.app.settings.api.shortText
 import com.island.phone.core.theme.IslandTheme
 import com.island.phone.core.theme.ThemeMode
@@ -76,7 +75,6 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
     val name by store.userName.collectAsState(initial = remember { runBlocking { store.userName.first() } })
     val avatar by store.userAvatar.collectAsState(initial = remember { runBlocking { store.userAvatar.first() } })
-    val presets by rememberApiPresets(apiStore)
     val configs by rememberApiKindConfigs(apiStore)
     var themeSheet by remember { mutableStateOf(false) }
     var warnSheet by remember { mutableStateOf(false) }
@@ -104,15 +102,6 @@ fun SettingsScreen(
                     tint = colors.accent,
                     divider = false,
                     onClick = { themeSheet = true },
-                )
-            }
-            SettingsGap()
-            SettingsGroup {
-                SettingsRow(
-                    title = "预设池",
-                    value = if (presets.isEmpty()) "" else presets.size.toString(),
-                    divider = false,
-                    onClick = onOpenPresets,
                 )
             }
             SettingsGap()

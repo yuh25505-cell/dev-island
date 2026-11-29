@@ -87,7 +87,9 @@ object ModelLister {
     }
 
     private fun modelsUrl(format: ApiFormat, raw: String): String {
-        val base = raw.trim().substringBefore("?").trimEnd('/')
+        val text = raw.trim()
+        val withScheme = if (text.contains("://")) text else "https://$text"
+        val base = withScheme.substringBefore("?").trimEnd('/')
         val schemeEnd = base.indexOf("://").let { if (it >= 0) it + 3 else 0 }
         val pathStart = base.indexOf('/', schemeEnd).let { if (it < 0) base.length else it }
         val host = base.substring(0, pathStart)
@@ -100,6 +102,9 @@ object ModelLister {
             if (end == path.length || path[end] == '/') {
                 return host + path.substring(0, end) + "/models"
             }
+        }
+        if (path.isEmpty()) {
+            return host + (if (format == ApiFormat.GEMINI) "/v1beta" else "/v1") + "/models"
         }
         return "$base/models"
     }

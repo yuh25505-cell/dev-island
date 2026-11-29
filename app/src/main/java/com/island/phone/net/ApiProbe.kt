@@ -11,7 +11,8 @@ import java.util.concurrent.TimeUnit
 // 给不是聊天的接口（向量、重排、语音、生图）做简单连通检查：只看服务器能不能连上、密钥有没有被拒绝
 object ApiProbe {
 
-    suspend fun probe(config: ApiConfig): ApiException? = withContext(Dispatchers.IO) {
+    // endpoint 是这个功能自己的路径（比如 /embeddings），地址只填域名或 /v1 时用它补全
+    suspend fun probe(config: ApiConfig, endpoint: String = ""): ApiException? = withContext(Dispatchers.IO) {
         val headers = when (config.format) {
             ApiFormat.OPENAI -> mapOf("Authorization" to "Bearer ${config.apiKey}")
             ApiFormat.CLAUDE -> mapOf("x-api-key" to config.apiKey, "anthropic-version" to "2023-06-01")
@@ -19,7 +20,7 @@ object ApiProbe {
         } + config.extraHeaders
 
         val request = try {
-            buildPost(config.baseUrl, JSONObject(), headers)
+            buildPost(completeEndpointUrl(config.baseUrl, endpoint), JSONObject(), headers)
         } catch (e: IllegalArgumentException) {
             return@withContext ApiException(ApiErrorKind.BAD_URL, null, "接口地址不正确")
         }

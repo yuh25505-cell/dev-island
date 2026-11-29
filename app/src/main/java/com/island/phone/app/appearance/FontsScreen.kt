@@ -20,6 +20,7 @@ import com.island.phone.data.files.AppearanceFiles
 import com.island.phone.data.files.AppearanceFonts
 import com.island.phone.data.settings.AppearanceStore
 import com.island.phone.data.settings.FontEntry
+import com.island.phone.system.restartApp
 import com.island.phone.ui.dialog.IosActionSheet
 import com.island.phone.ui.dialog.IosToast
 import com.island.phone.ui.dialog.SheetAction
@@ -66,7 +67,14 @@ fun FontsScreen(emoji: Boolean, onBack: () -> Unit) {
                     title = "系统默认",
                     divider = list.isNotEmpty(),
                     checked = usingDefault,
-                    onClick = { scope.launch { store.selectFont(emoji, "") } },
+                    onClick = {
+                        if (!usingDefault) {
+                            scope.launch {
+                                store.selectFont(emoji, "")
+                                restartApp(context)
+                            }
+                        }
+                    },
                 )
                 list.forEachIndexed { index, font ->
                     val family = remember(font.path) { AppearanceFonts.previewFamily(font.path) }
@@ -102,7 +110,10 @@ fun FontsScreen(emoji: Boolean, onBack: () -> Unit) {
                         add(
                             SheetAction(title = "使用此字体") {
                                 target = null
-                                scope.launch { store.selectFont(emoji, t.id) }
+                                scope.launch {
+                                    store.selectFont(emoji, t.id)
+                                    restartApp(context)
+                                }
                             },
                         )
                     }
@@ -128,8 +139,10 @@ fun FontsScreen(emoji: Boolean, onBack: () -> Unit) {
                     SheetAction(title = "确认删除", destructive = true) {
                         confirm = null
                         scope.launch {
+                            val wasUsing = c.id == selected
                             store.removeFont(emoji, c.id)
                             AppearanceFiles.deleteFont(c.path)
+                            if (wasUsing) restartApp(context)
                         }
                     },
                 )

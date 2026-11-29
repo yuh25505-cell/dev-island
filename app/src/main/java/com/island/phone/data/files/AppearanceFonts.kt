@@ -11,7 +11,6 @@ import android.graphics.Typeface as AndroidTypeface
 object AppearanceFonts {
     private val single = HashMap<String, AndroidTypeface>()
     private val previews = HashMap<String, FontFamily>()
-    private val combined = HashMap<String, FontFamily>()
 
     @Synchronized
     fun load(path: String): AndroidTypeface? {
@@ -33,23 +32,25 @@ object AppearanceFonts {
     }
 
     @Synchronized
-    fun familyOf(textPath: String, emojiPath: String): FontFamily? {
-        val wanted = if (Build.VERSION.SDK_INT >= 29) listOf(textPath, emojiPath) else listOf(textPath)
-        val paths = wanted.filter { it.isNotBlank() && File(it).isFile }
-        if (paths.isEmpty()) return null
-        val key = paths.joinToString("|")
-        combined[key]?.let { return it }
-        val tf = build(paths) ?: return null
-        val family = FontFamily(ComposeTypeface(tf))
-        combined[key] = family
-        return family
-    }
-
-    @Synchronized
     fun forget(path: String) {
         single.remove(path)
         previews.remove(path)
-        combined.keys.filter { it.contains(path) }.forEach { combined.remove(it) }
+    }
+
+    // 把系统默认字体换成用户选的字体。必须在界面第一次显示文字之前调用，换字体后要重新打开 App 才会全部生效
+    @Synchronized
+    fun applyDefault(textPath: String, emojiPath: String) {
+        val wanted = if (Build.VERSION.SDK_INT >= 29) listOf(textPath, emojiPath) else listOf(textPath)
+        val paths = wanted.filter { it.isNotBlank() && File(it).isFile }
+        if (paths.isEmpty()) return
+        val tf = build(paths) ?: return
+        try {
+            val field = AndroidTypeface::class.java.getDeclaredField("DEFAULT")
+            field.isAccessible = true
+            field.set(null, tf)
+        } catch (e: Throwable) {
+            // 系统不允许就保持默认字体
+        }
     }
 
     private fun build(paths: List<String>): AndroidTypeface? = try {

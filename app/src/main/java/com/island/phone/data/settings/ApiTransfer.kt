@@ -7,12 +7,12 @@ import org.json.JSONObject
 
 private const val API_FILE_FORMAT = "island-api"
 
-// API 预设池和各功能选择的导出、导入。导出文件里密钥是明文，要自己保管好
+// API 预设池和各功能设置的导出、导入。导出文件里密钥是明文，要自己保管好
 object ApiTransfer {
 
     suspend fun export(store: ApiStore): String {
         val presets = store.presets.first()
-        val bindings = store.bindings.first()
+        val kinds = store.kindConfigs.first()
         val presetArray = JSONArray()
         presets.forEach { p ->
             presetArray.put(
@@ -25,15 +25,13 @@ object ApiTransfer {
                     .put("model", p.model),
             )
         }
-        val bindingObject = JSONObject()
-        bindings.forEach { (kind, b) ->
-            bindingObject.put(kind.key, JSONObject().put("presetId", b.presetId).put("stream", b.stream))
-        }
+        val kindObject = JSONObject()
+        kinds.forEach { (kind, c) -> kindObject.put(kind.key, c.toJson()) }
         return JSONObject()
             .put("format", API_FILE_FORMAT)
-            .put("version", 1)
+            .put("version", 2)
             .put("presets", presetArray)
-            .put("bindings", bindingObject)
+            .put("kinds", kindObject)
             .toString(2)
     }
 
@@ -57,23 +55,40 @@ object ApiTransfer {
             }
         }.getOrNull() ?: return -1
 
+        val incoming = LinkedHashMap<ApiKind, ApiKindConfig>()
+        val kinds = root.optJSONObject("kinds")
+        if (kinds != null) {
+            kinds.keys().forEach { key ->
+                val kind = ApiKind.fromKey(key) ?: return@forEach
+                val item = kinds.optJSONObject(key) ?: return@forEach
+                incoming[kind] = kindConfigFromJson(item, kind)
+            }
+        } else {
+            val bindings = root.optJSONObject("bindings")
+            bindings?.keys()?.forEach { key ->
+                val kind = ApiKind.fromKey(key) ?: return@forEach
+                val item = bindings.optJSONObject(key) ?: return@forEach
+                val p = list.firstOrNull { it.id == item.optString("presetId") } ?: return@forEach
+                incoming[kind] = ApiKindConfig(
+                    format = p.format,
+                    baseUrl = p.baseUrl,
+                    apiKey = p.apiKey,
+                    model = p.model,
+                    stream = item.optBoolean("stream", kind.chatLike),
+                    presetId = p.id,
+                )
+            }
+        }
+
         if (overwrite) {
             store.presets.first().forEach { store.deletePreset(it.id) }
+            ApiKind.values().forEach { store.clearKindConfig(it) }
         }
         list.forEach { store.savePreset(it) }
 
-        val alreadyBound = store.bindings.first().keys
-        val bindings = root.optJSONObject("bindings")
-        if (bindings != null) {
-            bindings.keys().forEach { key ->
-                val kind = ApiKind.fromKey(key) ?: return@forEach
-                if (kind in alreadyBound) return@forEach
-                val item = bindings.optJSONObject(key) ?: return@forEach
-                val presetId = item.optString("presetId")
-                if (list.none { it.id == presetId }) return@forEach
-                store.bind(kind, presetId)
-                store.setStream(kind, item.optBoolean("stream", kind.chatLike))
-            }
+        val alreadySet = store.kindConfigs.first().keys
+        incoming.forEach { (kind, config) ->
+            if (kind !in alreadySet) store.saveKindConfig(kind, config)
         }
         return list.size
     }

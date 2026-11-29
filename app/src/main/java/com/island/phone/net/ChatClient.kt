@@ -24,10 +24,11 @@ class ChatClient(
         request: ChatRequest,
         maxRetries: Int = defaultRetries,
     ): Flow<ChatEvent> = flow {
+        val effective = mergeTemperature(config, request)
         var attempt = 0
         while (true) {
             try {
-                attemptOnce(config, request).collect { emit(it) }
+                attemptOnce(config, effective).collect { emit(it) }
                 return@flow
             } catch (e: ApiException) {
                 if (!e.kind.retryable || attempt >= maxRetries) throw e
@@ -47,6 +48,14 @@ class ChatClient(
         null
     } catch (e: ApiException) {
         e
+    }
+
+    // 请求里没单独指定温度时，用这个功能自己设置的温度
+    private fun mergeTemperature(config: ApiConfig, request: ChatRequest): ChatRequest {
+        if (request.temperature != null) return request
+        val t = config.temperature ?: return request
+        val limit = if (config.format == ApiFormat.CLAUDE) 1.0 else 2.0
+        return request.copy(temperature = t.coerceIn(0.0, limit))
     }
 
     private fun attemptOnce(config: ApiConfig, request: ChatRequest): Flow<ChatEvent> = flow {

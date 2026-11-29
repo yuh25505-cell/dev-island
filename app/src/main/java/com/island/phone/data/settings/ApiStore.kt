@@ -1,6 +1,7 @@
 package com.island.phone.data.settings
 
 import android.content.Context
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.island.phone.net.ApiConfig
@@ -39,15 +40,53 @@ data class ApiPreset(
 
 data class ApiBinding(val presetId: String, val stream: Boolean)
 
-// 共用预设池 + 每个功能各自选哪个预设、是否流式。和其他设置存在同一个文件里，跟着备份走
+// 每个功能自己的接口设置。presetId 表示它是从哪个预设方案来的，可以空
+data class ApiKindConfig(
+    val format: ApiFormat = ApiFormat.OPENAI,
+    val baseUrl: String = "",
+    val apiKey: String = "",
+    val model: String = "",
+    val stream: Boolean = true,
+    val temperature: Double? = null,
+    val presetId: String? = null,
+)
+
+fun ApiKindConfig.toJson(): JSONObject {
+    val o = JSONObject()
+        .put("format", format.name)
+        .put("baseUrl", baseUrl)
+        .put("apiKey", apiKey)
+        .put("model", model)
+        .put("stream", stream)
+    temperature?.let { o.put("temperature", it) }
+    presetId?.let { o.put("presetId", it) }
+    return o
+}
+
+fun kindConfigFromJson(o: JSONObject, kind: ApiKind): ApiKindConfig = ApiKindConfig(
+    format = runCatching { ApiFormat.valueOf(o.optString("format")) }.getOrDefault(ApiFormat.OPENAI),
+    baseUrl = o.optString("baseUrl"),
+    apiKey = o.optString("apiKey"),
+    model = o.optString("model"),
+    stream = o.optBoolean("stream", kind.chatLike),
+    temperature = if (o.has("temperature") && !o.isNull("temperature")) o.optDouble("temperature") else null,
+    presetId = o.optString("presetId").ifBlank { null },
+)
+
+// 预设池 + 每个功能各自的接口设置。和其他设置存在同一个文件里，跟着备份走
 class ApiStore(private val context: Context) {
     private val presetsKey = stringPreferencesKey("api_presets")
     private val bindingsKey = stringPreferencesKey("api_bindings")
+    private val kindConfigsKey = stringPreferencesKey("api_kind_configs")
 
     val presets: Flow<List<ApiPreset>> = context.settingsDataStore.data.map { decodePresets(it[presetsKey]) }
 
     val bindings: Flow<Map<ApiKind, ApiBinding>> =
         context.settingsDataStore.data.map { decodeBindings(it[bindingsKey]) }
+
+    // 每个功能现在生效的设置。老版本只选了预设的，也会自动算出来
+    val kindConfigs: Flow<Map<ApiKind, ApiKindConfig>> =
+        context.settingsDataStore.data.map { effective(it) }
 
     suspend fun savePreset(preset: ApiPreset) {
         context.settingsDataStore.edit { prefs ->
@@ -64,6 +103,29 @@ class ApiStore(private val context: Context) {
             prefs[presetsKey] = encodePresets(list)
             val kept = decodeBindings(prefs[bindingsKey]).filterValues { it.presetId != id }
             prefs[bindingsKey] = encodeBindings(kept)
+            val configs = decodeKindConfigs(prefs[kindConfigsKey]).mapValues { (_, c) ->
+                if (c.presetId == id) c.copy(presetId = null) else c
+            }
+            prefs[kindConfigsKey] = encodeKindConfigs(configs)
+        }
+    }
+
+    suspend fun saveKindConfig(kind: ApiKind, config: ApiKindConfig) {
+        context.settingsDataStore.edit { prefs ->
+            val map = decodeKindConfigs(prefs[kindConfigsKey]).toMutableMap()
+            map[kind] = config
+            prefs[kindConfigsKey] = encodeKindConfigs(map)
+        }
+    }
+
+    suspend fun clearKindConfig(kind: ApiKind) {
+        context.settingsDataStore.edit { prefs ->
+            val map = decodeKindConfigs(prefs[kindConfigsKey]).toMutableMap()
+            map.remove(kind)
+            prefs[kindConfigsKey] = encodeKindConfigs(map)
+            val b = decodeBindings(prefs[bindingsKey]).toMutableMap()
+            b.remove(kind)
+            prefs[bindingsKey] = encodeBindings(b)
         }
     }
 
@@ -95,16 +157,45 @@ class ApiStore(private val context: Context) {
 
     // 其他功能要调用接口时，从这里拿到可直接使用的配置
     suspend fun configFor(kind: ApiKind): ApiConfig? {
-        val prefs = context.settingsDataStore.data.first()
-        val binding = decodeBindings(prefs[bindingsKey])[kind] ?: return null
-        val preset = decodePresets(prefs[presetsKey]).firstOrNull { it.id == binding.presetId } ?: return null
+        val cfg = effective(context.settingsDataStore.data.first())[kind] ?: return null
         return ApiConfig(
-            format = preset.format,
-            baseUrl = preset.baseUrl.trim(),
-            apiKey = preset.apiKey.trim(),
-            model = preset.model.trim(),
-            stream = binding.stream,
+            format = cfg.format,
+            baseUrl = cfg.baseUrl.trim(),
+            apiKey = cfg.apiKey.trim(),
+            model = cfg.model.trim(),
+            stream = cfg.stream,
+            temperature = cfg.temperature,
         )
+    }
+
+    private fun effective(prefs: Preferences): Map<ApiKind, ApiKindConfig> {
+        val map = LinkedHashMap(decodeKindConfigs(prefs[kindConfigsKey]))
+        val presets = decodePresets(prefs[presetsKey])
+        decodeBindings(prefs[bindingsKey]).forEach { (kind, b) ->
+            if (kind in map) return@forEach
+            val p = presets.firstOrNull { it.id == b.presetId } ?: return@forEach
+            map[kind] = ApiKindConfig(p.format, p.baseUrl, p.apiKey, p.model, b.stream, null, p.id)
+        }
+        return map
+    }
+
+    private fun decodeKindConfigs(raw: String?): Map<ApiKind, ApiKindConfig> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return runCatching {
+            val obj = JSONObject(raw)
+            val map = LinkedHashMap<ApiKind, ApiKindConfig>()
+            obj.keys().forEach { key ->
+                val kind = ApiKind.fromKey(key) ?: return@forEach
+                map[kind] = kindConfigFromJson(obj.getJSONObject(key), kind)
+            }
+            map
+        }.getOrDefault(emptyMap())
+    }
+
+    private fun encodeKindConfigs(map: Map<ApiKind, ApiKindConfig>): String {
+        val obj = JSONObject()
+        map.forEach { (kind, c) -> obj.put(kind.key, c.toJson()) }
+        return obj.toString()
     }
 
     private fun decodePresets(raw: String?): List<ApiPreset> {

@@ -21,6 +21,7 @@ data class ApiConfig(
     val stream: Boolean = true,
     val extraHeaders: Map<String, String> = emptyMap(),
     val temperature: Double? = null,
+    val groupId: String = "",
 )
 
 sealed interface ChatEvent {

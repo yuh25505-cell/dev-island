@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -52,7 +53,25 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-enum class SettingsGlyph { DAY_NIGHT, API, GEAR }
+enum class SettingsGlyph {
+    DAY_NIGHT,
+    API,
+    GEAR,
+    CHAT,
+    MEMORY,
+    VISION,
+    VECTOR,
+    RERANK,
+    WAVE,
+    SPEAKER,
+    MIC,
+    PICTURE,
+    BELL,
+    ACTIVITY,
+    BACKUP,
+    STORAGE,
+    TRASH,
+}
 
 fun settingsDisplayName(raw: String): String = raw.ifBlank { "岛民" }
 
@@ -255,7 +274,7 @@ fun SettingsChevron() {
 }
 
 @Composable
-private fun SettingsIconTile(glyph: SettingsGlyph, color: Color) {
+internal fun SettingsIconTile(glyph: SettingsGlyph, color: Color) {
     Box(
         Modifier
             .size(30.dp)
@@ -272,6 +291,7 @@ private fun DrawScope.drawGlyph(glyph: SettingsGlyph) {
     val h = size.height
     val stroke = 1.7.dp.toPx()
     val white = Color.White
+    val line = Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round)
     when (glyph) {
         SettingsGlyph.DAY_NIGHT -> {
             val r = w / 2f - stroke / 2f
@@ -307,6 +327,215 @@ private fun DrawScope.drawGlyph(glyph: SettingsGlyph) {
                     cap = StrokeCap.Round,
                 )
             }
+        }
+        SettingsGlyph.CHAT -> {
+            drawRoundRect(
+                color = white,
+                topLeft = Offset(w * 0.08f, h * 0.12f),
+                size = Size(w * 0.84f, h * 0.62f),
+                cornerRadius = CornerRadius(w * 0.2f),
+                style = line,
+            )
+            val tail = Path().apply {
+                moveTo(w * 0.3f, h * 0.74f)
+                lineTo(w * 0.26f, h * 0.92f)
+                lineTo(w * 0.48f, h * 0.74f)
+            }
+            drawPath(path = tail, color = white, style = line)
+        }
+        SettingsGlyph.MEMORY -> {
+            drawRoundRect(
+                color = white,
+                topLeft = Offset(w * 0.18f, h * 0.08f),
+                size = Size(w * 0.64f, h * 0.84f),
+                cornerRadius = CornerRadius(w * 0.12f),
+                style = line,
+            )
+            drawLine(white, Offset(w * 0.34f, h * 0.34f), Offset(w * 0.66f, h * 0.34f), stroke, StrokeCap.Round)
+            drawLine(white, Offset(w * 0.34f, h * 0.5f), Offset(w * 0.66f, h * 0.5f), stroke, StrokeCap.Round)
+            drawLine(white, Offset(w * 0.34f, h * 0.66f), Offset(w * 0.56f, h * 0.66f), stroke, StrokeCap.Round)
+        }
+        SettingsGlyph.VISION -> {
+            drawOval(
+                color = white,
+                topLeft = Offset(w * 0.04f, h * 0.24f),
+                size = Size(w * 0.92f, h * 0.52f),
+                style = Stroke(width = stroke),
+            )
+            drawCircle(color = white, radius = w * 0.12f, center = Offset(w / 2f, h / 2f))
+        }
+        SettingsGlyph.VECTOR -> {
+            val a = Offset(w * 0.2f, h * 0.75f)
+            val b = Offset(w * 0.5f, h * 0.22f)
+            val c = Offset(w * 0.8f, h * 0.75f)
+            drawLine(white, a, b, stroke, StrokeCap.Round)
+            drawLine(white, b, c, stroke, StrokeCap.Round)
+            drawLine(white, a, c, stroke, StrokeCap.Round)
+            drawCircle(color = white, radius = w * 0.12f, center = a)
+            drawCircle(color = white, radius = w * 0.12f, center = b)
+            drawCircle(color = white, radius = w * 0.12f, center = c)
+        }
+        SettingsGlyph.RERANK -> {
+            drawLine(white, Offset(w * 0.12f, h * 0.25f), Offset(w * 0.88f, h * 0.25f), stroke, StrokeCap.Round)
+            drawLine(white, Offset(w * 0.12f, h * 0.5f), Offset(w * 0.68f, h * 0.5f), stroke, StrokeCap.Round)
+            drawLine(white, Offset(w * 0.12f, h * 0.75f), Offset(w * 0.48f, h * 0.75f), stroke, StrokeCap.Round)
+        }
+        SettingsGlyph.WAVE -> {
+            val xs = floatArrayOf(0.15f, 0.32f, 0.5f, 0.68f, 0.85f)
+            val hs = floatArrayOf(0.3f, 0.6f, 0.9f, 0.6f, 0.3f)
+            for (i in xs.indices) {
+                drawLine(
+                    color = white,
+                    start = Offset(w * xs[i], h * (0.5f - hs[i] / 2f)),
+                    end = Offset(w * xs[i], h * (0.5f + hs[i] / 2f)),
+                    strokeWidth = stroke * 1.2f,
+                    cap = StrokeCap.Round,
+                )
+            }
+        }
+        SettingsGlyph.SPEAKER -> {
+            val body = Path().apply {
+                moveTo(w * 0.1f, h * 0.38f)
+                lineTo(w * 0.28f, h * 0.38f)
+                lineTo(w * 0.5f, h * 0.18f)
+                lineTo(w * 0.5f, h * 0.82f)
+                lineTo(w * 0.28f, h * 0.62f)
+                lineTo(w * 0.1f, h * 0.62f)
+                close()
+            }
+            drawPath(path = body, color = white, style = line)
+            drawArc(
+                color = white,
+                startAngle = -45f,
+                sweepAngle = 90f,
+                useCenter = false,
+                topLeft = Offset(w * 0.38f, h * 0.28f),
+                size = Size(w * 0.44f, h * 0.44f),
+                style = line,
+            )
+        }
+        SettingsGlyph.MIC -> {
+            drawRoundRect(
+                color = white,
+                topLeft = Offset(w * 0.35f, h * 0.06f),
+                size = Size(w * 0.3f, h * 0.5f),
+                cornerRadius = CornerRadius(w * 0.15f),
+                style = line,
+            )
+            drawArc(
+                color = white,
+                startAngle = 0f,
+                sweepAngle = 180f,
+                useCenter = false,
+                topLeft = Offset(w * 0.2f, h * 0.28f),
+                size = Size(w * 0.6f, h * 0.44f),
+                style = line,
+            )
+            drawLine(white, Offset(w * 0.5f, h * 0.72f), Offset(w * 0.5f, h * 0.92f), stroke, StrokeCap.Round)
+            drawLine(white, Offset(w * 0.35f, h * 0.92f), Offset(w * 0.65f, h * 0.92f), stroke, StrokeCap.Round)
+        }
+        SettingsGlyph.PICTURE -> {
+            drawRoundRect(
+                color = white,
+                topLeft = Offset(w * 0.08f, h * 0.14f),
+                size = Size(w * 0.84f, h * 0.72f),
+                cornerRadius = CornerRadius(w * 0.12f),
+                style = line,
+            )
+            drawCircle(color = white, radius = w * 0.08f, center = Offset(w * 0.32f, h * 0.36f))
+            val hill = Path().apply {
+                moveTo(w * 0.1f, h * 0.78f)
+                lineTo(w * 0.38f, h * 0.54f)
+                lineTo(w * 0.58f, h * 0.7f)
+                lineTo(w * 0.72f, h * 0.56f)
+                lineTo(w * 0.9f, h * 0.74f)
+            }
+            drawPath(path = hill, color = white, style = line)
+        }
+        SettingsGlyph.BELL -> {
+            val bell = Path().apply {
+                moveTo(w * 0.2f, h * 0.72f)
+                lineTo(w * 0.2f, h * 0.45f)
+                cubicTo(w * 0.2f, h * 0.15f, w * 0.8f, h * 0.15f, w * 0.8f, h * 0.45f)
+                lineTo(w * 0.8f, h * 0.72f)
+                close()
+            }
+            drawPath(path = bell, color = white, style = line)
+            drawLine(white, Offset(w * 0.42f, h * 0.89f), Offset(w * 0.58f, h * 0.89f), stroke, StrokeCap.Round)
+        }
+        SettingsGlyph.ACTIVITY -> {
+            val pulse = Path().apply {
+                moveTo(w * 0.05f, h * 0.55f)
+                lineTo(w * 0.28f, h * 0.55f)
+                lineTo(w * 0.4f, h * 0.2f)
+                lineTo(w * 0.58f, h * 0.85f)
+                lineTo(w * 0.7f, h * 0.55f)
+                lineTo(w * 0.95f, h * 0.55f)
+            }
+            drawPath(path = pulse, color = white, style = line)
+        }
+        SettingsGlyph.BACKUP -> {
+            val tray = Path().apply {
+                moveTo(w * 0.15f, h * 0.58f)
+                lineTo(w * 0.15f, h * 0.85f)
+                lineTo(w * 0.85f, h * 0.85f)
+                lineTo(w * 0.85f, h * 0.58f)
+            }
+            drawPath(path = tray, color = white, style = line)
+            drawLine(white, Offset(w * 0.5f, h * 0.7f), Offset(w * 0.5f, h * 0.12f), stroke, StrokeCap.Round)
+            val head = Path().apply {
+                moveTo(w * 0.3f, h * 0.32f)
+                lineTo(w * 0.5f, h * 0.12f)
+                lineTo(w * 0.7f, h * 0.32f)
+            }
+            drawPath(path = head, color = white, style = line)
+        }
+        SettingsGlyph.STORAGE -> {
+            drawOval(
+                color = white,
+                topLeft = Offset(w * 0.15f, h * 0.1f),
+                size = Size(w * 0.7f, h * 0.24f),
+                style = Stroke(width = stroke),
+            )
+            drawLine(white, Offset(w * 0.15f, h * 0.22f), Offset(w * 0.15f, h * 0.78f), stroke, StrokeCap.Round)
+            drawLine(white, Offset(w * 0.85f, h * 0.22f), Offset(w * 0.85f, h * 0.78f), stroke, StrokeCap.Round)
+            drawArc(
+                color = white,
+                startAngle = 0f,
+                sweepAngle = 180f,
+                useCenter = false,
+                topLeft = Offset(w * 0.15f, h * 0.44f),
+                size = Size(w * 0.7f, h * 0.24f),
+                style = line,
+            )
+            drawArc(
+                color = white,
+                startAngle = 0f,
+                sweepAngle = 180f,
+                useCenter = false,
+                topLeft = Offset(w * 0.15f, h * 0.66f),
+                size = Size(w * 0.7f, h * 0.24f),
+                style = line,
+            )
+        }
+        SettingsGlyph.TRASH -> {
+            drawLine(white, Offset(w * 0.12f, h * 0.24f), Offset(w * 0.88f, h * 0.24f), stroke, StrokeCap.Round)
+            val handle = Path().apply {
+                moveTo(w * 0.38f, h * 0.24f)
+                lineTo(w * 0.38f, h * 0.12f)
+                lineTo(w * 0.62f, h * 0.12f)
+                lineTo(w * 0.62f, h * 0.24f)
+            }
+            drawPath(path = handle, color = white, style = line)
+            val body = Path().apply {
+                moveTo(w * 0.22f, h * 0.24f)
+                lineTo(w * 0.28f, h * 0.88f)
+                lineTo(w * 0.72f, h * 0.88f)
+                lineTo(w * 0.78f, h * 0.24f)
+            }
+            drawPath(path = body, color = white, style = line)
+            drawLine(white, Offset(w * 0.42f, h * 0.4f), Offset(w * 0.42f, h * 0.72f), stroke, StrokeCap.Round)
+            drawLine(white, Offset(w * 0.58f, h * 0.4f), Offset(w * 0.58f, h * 0.72f), stroke, StrokeCap.Round)
         }
     }
 }

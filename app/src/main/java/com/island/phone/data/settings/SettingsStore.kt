@@ -15,6 +15,7 @@ class SettingsStore(private val context: Context) {
     private val themeKey = stringPreferencesKey("theme_mode")
     private val userNameKey = stringPreferencesKey("user_name")
     private val userAvatarKey = stringPreferencesKey("user_avatar")
+    private val userEmailKey = stringPreferencesKey("user_email")
     private val pwdTimeKey = longPreferencesKey("pwd_request_time")
     private val pwdHashKey = stringPreferencesKey("pwd_request_hash")
 
@@ -34,6 +35,11 @@ class SettingsStore(private val context: Context) {
         prefs[userAvatarKey].orEmpty()
     }
 
+    // QQ 邮箱。现在只显示，等登录系统做好后由登录填入
+    val userEmail: Flow<String> = context.settingsDataStore.data.map { prefs ->
+        prefs[userEmailKey].orEmpty()
+    }
+
     // 0 表示没有正在审核的改密码申请
     val passwordRequestTime: Flow<Long> = context.settingsDataStore.data.map { prefs ->
         prefs[pwdTimeKey] ?: 0L
@@ -48,6 +54,12 @@ class SettingsStore(private val context: Context) {
     suspend fun setUserAvatar(source: String) {
         context.settingsDataStore.edit { prefs ->
             if (source.isBlank()) prefs.remove(userAvatarKey) else prefs[userAvatarKey] = source
+        }
+    }
+
+    suspend fun setUserEmail(email: String) {
+        context.settingsDataStore.edit { prefs ->
+            if (email.isBlank()) prefs.remove(userEmailKey) else prefs[userEmailKey] = email.trim()
         }
     }
 

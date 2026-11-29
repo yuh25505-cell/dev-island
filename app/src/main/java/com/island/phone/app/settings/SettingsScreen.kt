@@ -110,6 +110,8 @@ fun SettingsScreen(
                     SettingsRow(
                         title = kind.label,
                         value = kindValue(configs[kind]),
+                        glyph = kind.settingsGlyph(),
+                        tint = kind.settingsTint(),
                         divider = index < kinds.lastIndex,
                         onClick = { onOpenKind(kind.key) },
                     )
@@ -117,13 +119,35 @@ fun SettingsScreen(
             }
             SettingsGap()
             SettingsGroup {
-                SettingsRow(title = "系统通知", onClick = onOpenNotify)
-                SettingsRow(title = "角色后台活动", divider = false, onClick = onOpenBackground)
+                SettingsRow(
+                    title = "系统通知",
+                    glyph = SettingsGlyph.BELL,
+                    tint = colors.red,
+                    onClick = onOpenNotify,
+                )
+                SettingsRow(
+                    title = "角色后台活动",
+                    glyph = SettingsGlyph.ACTIVITY,
+                    tint = colors.green,
+                    divider = false,
+                    onClick = onOpenBackground,
+                )
             }
             SettingsGap()
             SettingsGroup {
-                SettingsRow(title = "备份与迁移", onClick = onOpenBackup)
-                SettingsRow(title = "数据与存储", divider = false, onClick = onOpenStorage)
+                SettingsRow(
+                    title = "备份与迁移",
+                    glyph = SettingsGlyph.BACKUP,
+                    tint = colors.accent,
+                    onClick = onOpenBackup,
+                )
+                SettingsRow(
+                    title = "数据与存储",
+                    glyph = SettingsGlyph.STORAGE,
+                    tint = colors.gray,
+                    divider = false,
+                    onClick = onOpenStorage,
+                )
             }
             SettingsGap()
             SettingsGroup {
@@ -131,6 +155,8 @@ fun SettingsScreen(
                     title = "清空数据",
                     color = colors.red,
                     enabled = !working,
+                    glyph = SettingsGlyph.TRASH,
+                    tint = colors.red,
                     onClick = { warnSheet = true },
                 )
             }

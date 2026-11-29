@@ -47,6 +47,7 @@ fun AccountScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val name by store.userName.collectAsState(initial = remember { runBlocking { store.userName.first() } })
     val avatar by store.userAvatar.collectAsState(initial = remember { runBlocking { store.userAvatar.first() } })
+    val email by store.userEmail.collectAsState(initial = remember { runBlocking { store.userEmail.first() } })
     val pwdTime by store.passwordRequestTime.collectAsState(
         initial = remember { runBlocking { store.passwordRequestTime.first() } },
     )
@@ -107,6 +108,10 @@ fun AccountScreen(onBack: () -> Unit) {
                 SettingsRow(
                     title = "头像",
                     onClick = { avatarSheet = true },
+                )
+                SettingsValueRow(
+                    title = "QQ邮箱",
+                    value = email.ifBlank { "未绑定" },
                 )
                 SettingsRow(
                     title = "修改密码",

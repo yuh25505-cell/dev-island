@@ -177,12 +177,17 @@ private fun MeasureScope.placeAbsolute(
     }
 }
 
+// 注意：安卓界面规定每个子元素在一次排版里只能量一次，所以这里要先用“预估大小”算好，再量一次
 internal fun MeasureScope.cwMeasure(spec: BoxSpec, ms: List<Measurable>, c: Constraints): MeasureResult =
-    when (spec.mode) {
-        1 -> flexMeasure(spec, ms, c)
-        2 -> gridMeasure(spec, ms, c)
-        3 -> flowMeasure(spec, ms, c)
-        else -> blockMeasure(spec, ms, c)
+    try {
+        when (spec.mode) {
+            1 -> flexMeasure(spec, ms, c)
+            2 -> gridMeasure(spec, ms, c)
+            3 -> flowMeasure(spec, ms, c)
+            else -> blockMeasure(spec, ms, c)
+        }
+    } catch (e: Exception) {
+        layout(c.constrainWidth(0), c.constrainHeight(0)) {}
     }
 
 // ---------- 普通块排版 ----------
@@ -267,14 +272,13 @@ private class FI(val m: Measurable, val it: Item) {
     var autoM1 = false
     var autoC0 = false
     var autoC1 = false
-    var nat: Placeable? = null
-    var natCrossTight = false
     var base = 0f
     var hyp = 0f
     var main = 0f
     var minMain: Float? = null
     var maxMain: Float? = null
     var crossSpec: Float? = null
+    var crossEst = 0f
     var p: Placeable? = null
     var stretch = false
 }
@@ -307,6 +311,7 @@ private fun MeasureScope.flexMeasure(spec: BoxSpec, ms: List<Measurable>, c: Con
     val sorted = items.sortedBy { it.it.order }
     val pctBasis = if (innerW.isInfinite()) INF else innerW
 
+    // 第一步：只用“预估大小”算出每个元素在主方向上想要多大（不真正去量，避免重复测量）
     for (fi in sorted) {
         val it = fi.it
         val l = lenPx(it.mL, pctBasis, d)
@@ -329,7 +334,6 @@ private fun MeasureScope.flexMeasure(spec: BoxSpec, ms: List<Measurable>, c: Con
             fi.autoC1 = r == null
         }
         val extraMain = if (row) it.extraW else it.extraH
-        val extraCross = if (row) it.extraH else it.extraW
         val mainSpecV = if (row) sizeSpec(it.w, it.extraW, it.contentBox, innerW, d) else sizeSpec(it.h, it.extraH, it.contentBox, if (definiteH) innerH else INF, d)
         fi.crossSpec = if (row) sizeSpec(it.h, it.extraH, it.contentBox, if (definiteH) innerH else INF, d) else sizeSpec(it.w, it.extraW, it.contentBox, innerW, d)
         var cs = fi.crossSpec
@@ -354,20 +358,16 @@ private fun MeasureScope.flexMeasure(spec: BoxSpec, ms: List<Measurable>, c: Con
         val fixedMain = basisPx ?: ms2
         val mainMaxItem = if (mainAvail.isInfinite()) INF else maxOf(0f, mainAvail - m0)
         val crossMaxItem = if (crossAvail.isInfinite()) INF else maxOf(0f, crossAvail - c0)
-        val mainMin = if (fixedMain != null) fixedMain else 0f
-        val mainMax = if (fixedMain != null) fixedMain else mainMaxItem
-        val crossTightHere = fi.stretch && crossTight && !crossMaxItem.isInfinite()
-        val crossMin = if (cs != null) cs else if (crossTightHere) crossMaxItem else 0f
-        val crossMax = if (cs != null) cs else crossMaxItem
-        val cons = if (row) mk(mainMin, mainMax, crossMin, crossMax) else mk(crossMin, crossMax, mainMin, mainMax)
-        val nat = fi.m.measure(cons)
-        fi.nat = nat
-        fi.natCrossTight = crossTightHere || cs != null
-        val natMain = (if (row) nat.width else nat.height).toFloat()
+        val natMain: Float = if (fixedMain != null) {
+            fixedMain
+        } else {
+            val hint: Int = if (cs != null) toI(cs) else if (crossMaxItem.isInfinite()) Constraints.Infinity else toI(crossMaxItem)
+            val v = (if (row) fi.m.maxIntrinsicWidth(hint) else fi.m.maxIntrinsicHeight(hint)).toFloat()
+            if (mainMaxItem.isInfinite()) v else minOf(v, mainMaxItem)
+        }
         fi.base = fixedMain ?: natMain
         fi.hyp = clampF(fi.base, fi.minMain, fi.maxMain)
         fi.main = fi.hyp
-        if (extraCross < 0f) fi.crossSpec = fi.crossSpec
     }
 
     val containerMainInner = if (mainTight) (if (row) maxOf(0f, c.maxWidth - padL - padR) else maxOf(0f, c.maxHeight - padT - padB)) else INF
@@ -415,33 +415,29 @@ private fun MeasureScope.flexMeasure(spec: BoxSpec, ms: List<Measurable>, c: Con
                 }
             }
         }
+        // 估算这一行在交叉方向上有多高（行内元素的最大值）
         var crossMaxLine = 0f
+        var mainSum = gaps
         for (fi in line) {
             val m0 = if (row) fi.ml + fi.mr else fi.mt + fi.mb
             val c0 = if (row) fi.mt + fi.mb else fi.ml + fi.mr
-            val nat = fi.nat
-            val natMain = if (nat == null) -1f else (if (row) nat.width else nat.height).toFloat()
             val crossMaxItem = if (crossAvail.isInfinite()) INF else maxOf(0f, crossAvail - c0)
-            val p: Placeable
-            if (nat != null && Math.abs(natMain - fi.main) < 0.5f) {
-                p = nat
+            val cs = fi.crossSpec
+            val est: Float = if (cs != null) {
+                cs
+            } else if (fi.stretch && crossTight && !crossMaxItem.isInfinite()) {
+                crossMaxItem
             } else {
-                val cs = fi.crossSpec
-                val cMin = if (cs != null) cs else 0f
-                val cMax = if (cs != null) cs else crossMaxItem
-                val cons = if (row) mk(fi.main, fi.main, cMin, cMax) else mk(cMin, cMax, fi.main, fi.main)
-                p = fi.m.measure(cons)
+                val mainI = toI(fi.main)
+                val v = (if (row) fi.m.maxIntrinsicHeight(mainI) else fi.m.maxIntrinsicWidth(mainI)).toFloat()
+                if (crossMaxItem.isInfinite()) v else minOf(v, crossMaxItem)
             }
-            fi.p = p
-            val crossSize = (if (row) p.height else p.width).toFloat()
-            crossMaxLine = maxOf(crossMaxLine, crossSize + c0)
+            fi.crossEst = est
+            crossMaxLine = maxOf(crossMaxLine, est + c0)
+            mainSum += fi.main + m0
         }
         lineCross[li] = crossMaxLine
-        lineMain[li] = sumOuter.let { s ->
-            var t = gaps
-            for (fi in line) t += (fi.p?.let { if (row) it.width else it.height } ?: 0).toFloat() + (if (row) fi.ml + fi.mr else fi.mt + fi.mb)
-            t
-        }
+        lineMain[li] = mainSum
     }
 
     val crossContainerInner = if (crossTight) (if (row) maxOf(0f, c.maxHeight - padT - padB) else maxOf(0f, c.maxWidth - padL - padR)) else INF
@@ -470,17 +466,28 @@ private fun MeasureScope.flexMeasure(spec: BoxSpec, ms: List<Measurable>, c: Con
             }
         }
     }
-    // 拉伸：重新按行高量一次
+
+    // 最后：每个元素只量这一次，主方向用算好的大小，交叉方向要拉伸的就拉到行高
     for ((li, line) in lines.withIndex()) {
         for (fi in line) {
-            val p = fi.p ?: continue
             val c0 = if (row) fi.mt + fi.mb else fi.ml + fi.mr
+            val crossMaxItem = if (crossAvail.isInfinite()) INF else maxOf(0f, crossAvail - c0)
+            val cs = fi.crossSpec
             val target = maxOf(0f, lineCross[li] - c0)
-            val cur = (if (row) p.height else p.width).toFloat()
-            if (fi.stretch && Math.abs(target - cur) > 0.5f) {
-                val cons = if (row) mk(fi.main, fi.main, target, target) else mk(target, target, fi.main, fi.main)
-                fi.p = fi.m.measure(cons)
+            val cMin: Float
+            val cMax: Float
+            if (cs != null) {
+                cMin = cs
+                cMax = cs
+            } else if (fi.stretch) {
+                cMin = target
+                cMax = target
+            } else {
+                cMin = 0f
+                cMax = crossMaxItem
             }
+            val cons = if (row) mk(fi.main, fi.main, cMin, cMax) else mk(cMin, cMax, fi.main, fi.main)
+            fi.p = fi.m.measure(cons)
         }
     }
 
@@ -705,13 +712,14 @@ private fun MeasureScope.gridMeasure(spec: BoxSpec, ms: List<Measurable>, c: Con
     }
     val nrows = maxOf(occupied.size, explicitRows.size)
 
-    // 列宽
+    // 列宽：只用预估大小，不真正去量
     val colW = FloatArray(ncols)
     val colNat = FloatArray(ncols)
     for (g in gis) {
         if (g.cs == 1) {
-            val p = g.m.measure(mk(0f, if (innerW.isInfinite()) INF else innerW, 0f, INF))
-            colNat[g.col] = maxOf(colNat[g.col], p.width + (lenPx(g.it.mL, innerW, d) ?: 0f) + (lenPx(g.it.mR, innerW, d) ?: 0f))
+            val iw = g.m.maxIntrinsicWidth(Constraints.Infinity).toFloat()
+            val pw = if (innerW.isInfinite()) iw else minOf(iw, innerW)
+            colNat[g.col] = maxOf(colNat[g.col], pw + (lenPx(g.it.mL, innerW, d) ?: 0f) + (lenPx(g.it.mR, innerW, d) ?: 0f))
         }
     }
     var fixedSum = 0f
@@ -745,7 +753,7 @@ private fun MeasureScope.gridMeasure(spec: BoxSpec, ms: List<Measurable>, c: Con
         acc += colW[i] + colGap
     }
 
-    // 行高
+    // 行高：同样只用预估大小
     val rowH = FloatArray(nrows)
     val rowTrack = Array(nrows) { i -> explicitRows.getOrNull(i) ?: autoRowTrack }
     for (g in gis) {
@@ -755,10 +763,10 @@ private fun MeasureScope.gridMeasure(spec: BoxSpec, ms: List<Measurable>, c: Con
         val specH = sizeSpec(g.it.h, g.it.extraH, g.it.contentBox, innerH, d)
         val specW = sizeSpec(g.it.w, g.it.extraW, g.it.contentBox, w, d)
         val wFinal = specW ?: maxOf(0f, w - ml - mr)
-        val p = g.m.measure(mk(wFinal, wFinal, specH ?: 0f, specH ?: INF))
         val mt = lenPx(g.it.mT, innerW, d) ?: 0f
         val mb = lenPx(g.it.mB, innerW, d) ?: 0f
-        val need = p.height + mt + mb
+        val ph: Float = specH ?: g.m.maxIntrinsicHeight(toI(wFinal)).toFloat()
+        val need = ph + mt + mb
         if (g.rs == 1) {
             rowH[g.row] = maxOf(rowH[g.row], need)
         } else {
@@ -784,8 +792,6 @@ private fun MeasureScope.gridMeasure(spec: BoxSpec, ms: List<Measurable>, c: Con
             val t = rowTrack[i]
             if (t.kind == 1 || t.kind == 3) rowH[i] = maxOf(rowH[i], rem * (if (t.fr > 0f) t.fr else 1f) / rowFrSum)
         }
-    } else if (rowFrSum > 0f && innerH.isInfinite()) {
-        // 高度不固定时，fr 行就按内容高度
     }
     val rowY = FloatArray(nrows)
     var accY = 0f

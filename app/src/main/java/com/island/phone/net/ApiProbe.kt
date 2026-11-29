@@ -5,8 +5,17 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.IOException
 import java.net.SocketTimeoutException
+import java.net.URLEncoder
 import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
+
+// 有 GID 时，把 GroupId 接到地址后面（MiniMax 语音需要）
+internal fun withGroupId(url: String, groupId: String): String {
+    val id = groupId.trim()
+    if (id.isEmpty() || url.isEmpty()) return url
+    val joiner = if (url.contains('?')) "&" else "?"
+    return url + joiner + "GroupId=" + URLEncoder.encode(id, "UTF-8")
+}
 
 // 给不是聊天的接口（向量、重排、语音、生图）做简单连通检查：只看服务器能不能连上、密钥有没有被拒绝
 object ApiProbe {
@@ -20,7 +29,8 @@ object ApiProbe {
         } + config.extraHeaders
 
         val request = try {
-            buildPost(completeEndpointUrl(config.baseUrl, endpoint), JSONObject(), headers)
+            val url = withGroupId(completeEndpointUrl(config.baseUrl, endpoint), config.groupId)
+            buildPost(url, JSONObject(), headers)
         } catch (e: IllegalArgumentException) {
             return@withContext ApiException(ApiErrorKind.BAD_URL, null, "接口地址不正确")
         }

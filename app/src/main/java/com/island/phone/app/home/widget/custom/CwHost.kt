@@ -1,5 +1,8 @@
 package com.island.phone.app.home.widget.custom
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -70,6 +73,16 @@ internal fun CustomWidgetView(
     val curErrors by rememberUpdatedState(onErrors)
     val saved = remember(reloadKey) { arrayOf(stateJson) }
     var reloadTick by remember { mutableStateOf(0) }
+
+    // 脚本调用 device.requestLocation() 时，由这里弹出“允许定位”
+    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) CwWeather.refreshNow()
+    }
+    DisposableEffect(permLauncher) {
+        val hook: () -> Unit = { permLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }
+        CwDevice.askHooks.add(hook)
+        onDispose { CwDevice.askHooks.remove(hook) }
+    }
 
     BoxWithConstraints(modifier.clipToBounds()) {
         val wDp = if (constraints.hasBoundedWidth) maxWidth.value else 200f

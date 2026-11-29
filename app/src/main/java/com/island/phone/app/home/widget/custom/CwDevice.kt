@@ -11,10 +11,13 @@ import android.app.ActivityManager
 import java.util.Locale
 import java.util.TimeZone
 
-// 组件脚本可以读的“岛屿机以外”的真实手机数据：电量、手机信息等
+// 组件脚本可以读的“岛屿机以外”的真实手机数据：电量、手机信息、天气等
 internal object CwDevice {
     @Volatile
     var ctx: Context? = null
+
+    // 桌面上正在显示的组件登记的“弹出定位权限”的方法，只在主线程用
+    val askHooks = ArrayList<() -> Unit>()
 
     fun attach(c: Context) {
         if (ctx == null) ctx = c.applicationContext
@@ -119,10 +122,11 @@ private fun readInfo(): JsObject {
     return o
 }
 
-// 给脚本的全局对象 device：device.getBattery() 和 device.getInfo()
+// 给脚本的全局对象 device：getBattery()、getInfo()、getWeather()、requestLocation()
 internal fun Interp.installDevice() {
     val dev = JsObject()
     dev.props["getBattery"] = nf("getBattery") { _, _ -> readBattery() }
     dev.props["getInfo"] = nf("getInfo") { _, _ -> readInfo() }
+    installWeather(dev)
     global.vars["device"] = dev
 }

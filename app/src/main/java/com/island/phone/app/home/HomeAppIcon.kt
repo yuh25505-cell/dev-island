@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -15,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -24,8 +26,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.island.phone.app.appearance.LocalAppearance
 import com.island.phone.app.home.widget.WidgetLightBackground
 import com.island.phone.core.theme.IslandTheme
+import com.island.phone.ui.image.SourceImage
 
 @Composable
 fun HomeAppIcon(
@@ -36,6 +40,7 @@ fun HomeAppIcon(
     enabled: Boolean = true,
 ) {
     val colors = IslandTheme.colors
+    val custom = LocalAppearance.current.icons[name].orEmpty()
     val shape = RoundedCornerShape(size * 0.24f)
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
@@ -46,33 +51,43 @@ fun HomeAppIcon(
     } else {
         Modifier
     }
+    val look = if (custom.isEmpty()) {
+        Modifier
+            .background(colors.groupedCard, shape)
+            .border(1.dp, borderColor, shape)
+    } else {
+        Modifier.clip(shape)
+    }
 
     Box(
         modifier
             .size(size)
             .alpha(if (pressed) 0.55f else 1f)
-            .background(colors.groupedCard, shape)
-            .border(1.dp, borderColor, shape)
+            .then(look)
             .then(touch),
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(
-            text = name,
-            style = TextStyle(
-                color = colors.label,
-                fontSize = fontSize.sp,
-                lineHeight = (fontSize * 1.2f).sp,
-                fontFamily = FontFamily.Serif,
-                fontWeight = FontWeight.Black,
-                textAlign = TextAlign.Center,
-                lineHeightStyle = LineHeightStyle(
-                    alignment = LineHeightStyle.Alignment.Center,
-                    trim = LineHeightStyle.Trim.Both,
+        if (custom.isNotEmpty()) {
+            SourceImage(custom, Modifier.fillMaxSize())
+        } else {
+            BasicText(
+                text = name,
+                style = TextStyle(
+                    color = colors.label,
+                    fontSize = fontSize.sp,
+                    lineHeight = (fontSize * 1.2f).sp,
+                    fontFamily = FontFamily.Serif,
+                    fontWeight = FontWeight.Black,
+                    textAlign = TextAlign.Center,
+                    lineHeightStyle = LineHeightStyle(
+                        alignment = LineHeightStyle.Alignment.Center,
+                        trim = LineHeightStyle.Trim.Both,
+                    ),
                 ),
-            ),
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Clip,
-        )
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Clip,
+            )
+        }
     }
 }

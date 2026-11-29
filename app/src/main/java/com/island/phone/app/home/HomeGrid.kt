@@ -8,6 +8,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -15,6 +18,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.island.phone.app.appearance.LocalAppearance
 import com.island.phone.core.theme.IslandTheme
 
 internal val HomeLabelArea = 22.dp
@@ -42,14 +46,17 @@ internal fun homeGridMetrics(width: Dp, height: Dp): HomeGridMetrics {
 @Composable
 internal fun HomeItemLabel(text: String) {
     val colors = IslandTheme.colors
+    // 桌面有壁纸时，图标名字改成白字加一点阴影，保证看得清
+    val onWallpaper = LocalAppearance.current.wallpaper.isNotBlank()
     Box(Modifier.fillMaxWidth().height(HomeLabelArea), contentAlignment = Alignment.Center) {
         BasicText(
             text = text,
             style = TextStyle(
-                color = colors.label,
+                color = if (onWallpaper) Color.White else colors.label,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
                 textAlign = TextAlign.Center,
+                shadow = if (onWallpaper) Shadow(Color.Black.copy(alpha = 0.5f), Offset(0f, 1f), 4f) else null,
             ),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

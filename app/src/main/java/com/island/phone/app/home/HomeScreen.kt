@@ -18,14 +18,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.island.phone.R
+import com.island.phone.app.appearance.LocalAppearance
 import com.island.phone.core.theme.IslandTheme
 import com.island.phone.core.theme.ThemeMode
 import com.island.phone.ui.dialog.IosActionSheet
 import com.island.phone.ui.dialog.SheetAction
+import com.island.phone.ui.image.SourceImage
 
 @Composable
 fun HomeScreen(
@@ -34,10 +37,19 @@ fun HomeScreen(
     onOpenApp: (String) -> Unit = {},
 ) {
     val colors = IslandTheme.colors
+    val wallpaper = LocalAppearance.current.wallpaper
     // 日间/夜间/跟随系统的选择弹窗和按钮保留着，主屏幕不再显示按钮，等外观 App 做好后改从那里打开
     var sheetVisible by remember { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize().background(colors.background)) {
+        // 壁纸只铺在桌面这一页后面，其他页面不受影响
+        if (wallpaper.isNotBlank()) {
+            SourceImage(wallpaper, Modifier.fillMaxSize())
+            if (colors.isDark) {
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f)))
+            }
+        }
+
         HomePager(Modifier.fillMaxSize(), onOpenApp = onOpenApp)
 
         IosActionSheet(

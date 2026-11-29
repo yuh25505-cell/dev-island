@@ -9,6 +9,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.island.phone.app.appearance.AppearanceProvider
+import com.island.phone.app.appearance.AppearanceScreen
+import com.island.phone.app.appearance.FontsScreen
+import com.island.phone.app.appearance.IconsScreen
+import com.island.phone.app.appearance.WallpaperScreen
 import com.island.phone.app.boot.BootScreen
 import com.island.phone.app.home.HomeScreen
 import com.island.phone.app.lock.LockScreen
@@ -35,6 +40,7 @@ fun IslandApp(mode: ThemeMode, onModeChange: (ThemeMode) -> Unit) {
     val navigator = remember { IslandNavigator(Route.Home) }
     var booting by rememberSaveable { mutableStateOf(true) }
     var locked by rememberSaveable { mutableStateOf(true) }
+    AppearanceProvider {
     Box(Modifier.fillMaxSize()) {
         IslandNavHost(navigator) { route ->
             when (route) {
@@ -42,7 +48,10 @@ fun IslandApp(mode: ThemeMode, onModeChange: (ThemeMode) -> Unit) {
                     mode = mode,
                     onModeChange = onModeChange,
                     onOpenApp = { iconName ->
-                        if (iconName == "Setup") navigator.push(Route.Settings)
+                        when (iconName) {
+                            "Setup" -> navigator.push(Route.Settings)
+                            "Style" -> navigator.push(Route.Appearance)
+                        }
                     },
                 )
                 Route.Settings -> SettingsScreen(
@@ -56,6 +65,18 @@ fun IslandApp(mode: ThemeMode, onModeChange: (ThemeMode) -> Unit) {
                     onOpenBackup = { navigator.push(Route.SystemBackup) },
                     onOpenStorage = { navigator.push(Route.SystemStorage) },
                 )
+                Route.Appearance -> AppearanceScreen(
+                    mode = mode,
+                    onModeChange = onModeChange,
+                    onBack = { navigator.pop() },
+                    onOpenWallpaper = { navigator.push(Route.AppearanceWallpaper) },
+                    onOpenIcons = { navigator.push(Route.AppearanceIcons) },
+                    onOpenFonts = { navigator.push(Route.AppearanceFonts(false)) },
+                    onOpenEmojiFonts = { navigator.push(Route.AppearanceFonts(true)) },
+                )
+                Route.AppearanceWallpaper -> WallpaperScreen(onBack = { navigator.pop() })
+                Route.AppearanceIcons -> IconsScreen(onBack = { navigator.pop() })
+                is Route.AppearanceFonts -> FontsScreen(emoji = route.emoji, onBack = { navigator.pop() })
                 Route.Account -> AccountScreen(onBack = { navigator.pop() })
                 Route.ApiList -> ApiListScreen(
                     onBack = { navigator.pop() },
@@ -103,5 +124,6 @@ fun IslandApp(mode: ThemeMode, onModeChange: (ThemeMode) -> Unit) {
         if (booting) {
             BootScreen(onFinished = { booting = false })
         }
+    }
     }
 }

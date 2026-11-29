@@ -25,13 +25,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.island.phone.IslandApplication
-import com.island.phone.R
 import com.island.phone.app.settings.api.rememberApiKindConfigs
 import com.island.phone.app.settings.api.shortText
 import com.island.phone.core.theme.IslandTheme
@@ -56,6 +54,8 @@ private fun kindValue(c: ApiKindConfig?): String =
         shortText(c.model.ifBlank { "已设置" }, 12)
     }
 
+// 日夜模式已经搬到外观 App，这里的 mode 和 onModeChange 先留着不用，避免改动调用处
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun SettingsScreen(
     mode: ThemeMode,
@@ -76,7 +76,6 @@ fun SettingsScreen(
     val name by store.userName.collectAsState(initial = remember { runBlocking { store.userName.first() } })
     val avatar by store.userAvatar.collectAsState(initial = remember { runBlocking { store.userAvatar.first() } })
     val configs by rememberApiKindConfigs(apiStore)
-    var themeSheet by remember { mutableStateOf(false) }
     var warnSheet by remember { mutableStateOf(false) }
     var confirmSheet by remember { mutableStateOf(false) }
     var doneAlert by remember { mutableStateOf(false) }
@@ -88,21 +87,6 @@ fun SettingsScreen(
         SettingsPage(title = "设置", largeTitle = true) {
             SettingsGroup {
                 AccountCardRow(avatar = avatar, name = shownName, onClick = onOpenAccount)
-            }
-            SettingsGap()
-            SettingsGroup {
-                SettingsRow(
-                    title = "日夜模式",
-                    value = when (mode) {
-                        ThemeMode.FOLLOW_SYSTEM -> stringResource(R.string.theme_follow_system)
-                        ThemeMode.LIGHT -> stringResource(R.string.theme_light)
-                        ThemeMode.DARK -> stringResource(R.string.theme_dark)
-                    },
-                    glyph = SettingsGlyph.DAY_NIGHT,
-                    tint = colors.accent,
-                    divider = false,
-                    onClick = { themeSheet = true },
-                )
             }
             SettingsGap()
             SettingsGroup {
@@ -161,35 +145,6 @@ fun SettingsScreen(
                 )
             }
         }
-
-        IosActionSheet(
-            visible = themeSheet,
-            actions = listOf(
-                SheetAction(
-                    title = stringResource(R.string.theme_follow_system),
-                    selected = mode == ThemeMode.FOLLOW_SYSTEM,
-                ) {
-                    onModeChange(ThemeMode.FOLLOW_SYSTEM)
-                    themeSheet = false
-                },
-                SheetAction(
-                    title = stringResource(R.string.theme_light),
-                    selected = mode == ThemeMode.LIGHT,
-                ) {
-                    onModeChange(ThemeMode.LIGHT)
-                    themeSheet = false
-                },
-                SheetAction(
-                    title = stringResource(R.string.theme_dark),
-                    selected = mode == ThemeMode.DARK,
-                ) {
-                    onModeChange(ThemeMode.DARK)
-                    themeSheet = false
-                },
-            ),
-            cancelText = stringResource(R.string.cancel),
-            onDismiss = { themeSheet = false },
-        )
 
         IosActionSheet(
             visible = warnSheet,

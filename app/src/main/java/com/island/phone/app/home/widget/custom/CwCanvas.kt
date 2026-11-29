@@ -288,7 +288,16 @@ internal class CwCtx2D(private val state: CwCanvasState, private val element: An
         val sx = x + r * Math.cos(sa.toDouble()).toFloat()
         val sy = y + r * Math.sin(sa.toDouble()).toFloat()
         if (!hasCur) moveTo(sx, sy) else lineTo(sx, sy)
-        path.arcTo(rect, Math.toDegrees(sa.toDouble()).toFloat(), Math.toDegrees(sweep.toDouble()).toFloat(), false)
+        val startDeg = Math.toDegrees(sa.toDouble()).toFloat()
+        val sweepDeg = Math.toDegrees(sweep.toDouble()).toFloat()
+        if (Math.abs(sweepDeg) >= 359.9f) {
+            // 安卓画整圆时，一次转满 360 度会被当成 0 度、什么都画不出来，所以拆成两个半圆
+            val half = if (sweepDeg < 0f) -180f else 180f
+            path.arcTo(rect, startDeg, half, false)
+            path.arcTo(rect, startDeg + half, half, false)
+        } else {
+            path.arcTo(rect, startDeg, sweepDeg, false)
+        }
         val ea2 = sa + sweep
         curX = x + r * Math.cos(ea2.toDouble()).toFloat()
         curY = y + r * Math.sin(ea2.toDouble()).toFloat()

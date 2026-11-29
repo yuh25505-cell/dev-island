@@ -53,6 +53,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.island.phone.app.home.widget.custom.CwInstances
+import com.island.phone.app.home.widget.custom.CwLibrary
 import com.island.phone.app.home.widget.weekDateText
 import com.island.phone.app.home.widget.weekDayText
 import com.island.phone.core.theme.IslandTheme
@@ -82,7 +84,11 @@ fun HomePager(modifier: Modifier = Modifier) {
     var weekAvatar by remember { mutableStateOf("") }
     var photoSources by remember { mutableStateOf(HomeWidgetTextStore.DefaultPhotoSources) }
     var photoCaptions by remember { mutableStateOf(HomeWidgetTextStore.DefaultPhotoCaptions) }
-    val layout = remember { HomeLayoutState.load(runBlocking { layoutStore.placements.first() }) }
+    val layout = remember {
+        CwLibrary.init(context)
+        CwInstances.init(context)
+        HomeLayoutState.load(runBlocking { layoutStore.placements.first() })
+    }
     val geo = remember { HomeGeometry() }
     geo.density = LocalDensity.current.density
 
@@ -106,6 +112,8 @@ fun HomePager(modifier: Modifier = Modifier) {
     var widgetMenu by remember { mutableStateOf(false) }
     var removingWidget by remember { mutableStateOf<String?>(null) }
     var styleTarget by remember { mutableStateOf<HomeWidgetItem?>(null) }
+    var customTarget by remember { mutableStateOf<HomeWidgetItem?>(null) }
+    var customBusy by remember { mutableStateOf(false) }
     var scrollTo by remember { mutableStateOf<Int?>(null) }
     val today = remember(editorVisible) { LocalDate.now() }
     val pagerState = rememberPagerState(pageCount = { layout.pageCount })
@@ -176,7 +184,7 @@ fun HomePager(modifier: Modifier = Modifier) {
             .pointerInput(Unit) {
                 detectDragGesturesAfterLongPress(
                     onDragStart = { offset ->
-                        if (!editorVisible && openFolder == null && !widgetMenu) {
+                        if (!editorVisible && openFolder == null && !widgetMenu && !customBusy) {
                             editing = true
                             val hit = geo.hit(layout, pagerState.currentPage, offset.x, offset.y)
                             if (hit != null && !pagerState.isScrollInProgress) {
@@ -252,7 +260,9 @@ fun HomePager(modifier: Modifier = Modifier) {
                     )
                     if (editing) {
                         HomeWidgetRemoveBadge(Modifier.align(Alignment.TopStart)) { removingWidget = item.id }
-                        HomeWidgetStyleBadge(Modifier.align(Alignment.TopEnd)) { styleTarget = item }
+                        HomeWidgetStyleBadge(Modifier.align(Alignment.TopEnd)) {
+                            if (item.kind == HomeWidgetKind.CUSTOM) customTarget = item else styleTarget = item
+                        }
                     }
                 }
                 is HomeAppItem -> if (item.isFolder()) {
@@ -292,7 +302,7 @@ fun HomePager(modifier: Modifier = Modifier) {
                 HorizontalPager(
                     state = pagerState,
                     modifier = Modifier.fillMaxSize(),
-                    userScrollEnabled = !editorVisible && dragId == null && openFolder == null && !widgetMenu,
+                    userScrollEnabled = !editorVisible && dragId == null && openFolder == null && !widgetMenu && !customBusy,
                 ) { page ->
                     HomePage(
                         page = page,
@@ -461,6 +471,13 @@ fun HomePager(modifier: Modifier = Modifier) {
                                             store.resetPhotos(copy)
                                         }
                                         HomeWidgetKind.WORD -> {}
+                                        HomeWidgetKind.CUSTOM -> {
+                                            val inst = CwInstances.get(copy)
+                                            if (inst != null) {
+                                                HomeWidgetImages.commit(context, emptyList(), inst.images.values.toList())
+                                                CwInstances.remove(copy)
+                                            }
+                                        }
                                     }
                                     store.resetStyle(kind.name, copy)
                                 }
@@ -624,6 +641,14 @@ fun HomePager(modifier: Modifier = Modifier) {
             onConsumed = { styleTarget = null },
         )
 
+        HomeCustomWidgetController(
+            trigger = customTarget,
+            layout = layout,
+            onConsumed = { customTarget = null },
+            onLayoutChanged = { saveLayout() },
+            onBusy = { customBusy = it },
+        )
+
         HomeWidgetLibrary(
             visible = widgetMenu,
             store = store,
@@ -634,6 +659,18 @@ fun HomePager(modifier: Modifier = Modifier) {
                     saveLayout()
                     val placed = layout.find(placedId)?.page ?: -1
                     if (placed >= 0) scrollTo = placed
+                }
+            },
+            onAddCustom = { defId, cols, rows ->
+                val placedId = layout.addCustomWidget(defId, cols, rows, pagerState.currentPage)
+                if (placedId != null) {
+                    widgetMenu = false
+                    saveLayout()
+                    val placed = layout.find(placedId)?.page ?: -1
+                    if (placed >= 0) scrollTo = placed
+                    true
+                } else {
+                    false
                 }
             },
             onDismiss = { widgetMenu = false },

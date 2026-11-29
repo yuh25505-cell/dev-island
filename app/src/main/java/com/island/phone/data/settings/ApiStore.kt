@@ -41,6 +41,7 @@ data class ApiPreset(
 data class ApiBinding(val presetId: String, val stream: Boolean)
 
 // 每个功能自己的接口设置。presetId 表示它是从哪个预设方案来的，可以空
+// groupId 只有 MiniMax 语音用得上（GID）
 data class ApiKindConfig(
     val format: ApiFormat = ApiFormat.OPENAI,
     val baseUrl: String = "",
@@ -49,6 +50,7 @@ data class ApiKindConfig(
     val stream: Boolean = true,
     val temperature: Double? = null,
     val presetId: String? = null,
+    val groupId: String = "",
 )
 
 fun ApiKindConfig.toJson(): JSONObject {
@@ -60,6 +62,7 @@ fun ApiKindConfig.toJson(): JSONObject {
         .put("stream", stream)
     temperature?.let { o.put("temperature", it) }
     presetId?.let { o.put("presetId", it) }
+    if (groupId.isNotBlank()) o.put("groupId", groupId)
     return o
 }
 
@@ -71,6 +74,7 @@ fun kindConfigFromJson(o: JSONObject, kind: ApiKind): ApiKindConfig = ApiKindCon
     stream = o.optBoolean("stream", kind.chatLike),
     temperature = if (o.has("temperature") && !o.isNull("temperature")) o.optDouble("temperature") else null,
     presetId = o.optString("presetId").ifBlank { null },
+    groupId = o.optString("groupId"),
 )
 
 // 预设池 + 每个功能各自的接口设置。和其他设置存在同一个文件里，跟着备份走
@@ -165,6 +169,7 @@ class ApiStore(private val context: Context) {
             model = cfg.model.trim(),
             stream = cfg.stream,
             temperature = cfg.temperature,
+            groupId = cfg.groupId.trim(),
         )
     }
 

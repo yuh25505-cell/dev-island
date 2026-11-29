@@ -7,6 +7,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.setValue
+import com.island.phone.app.home.widget.custom.CwInstances
+import com.island.phone.app.home.widget.custom.CwLibrary
 import kotlin.math.abs
 
 internal const val DOCK_PAGE = -1
@@ -65,6 +67,22 @@ internal object HomeCatalog {
     }
 
     fun registerWidgetCopy(kind: HomeWidgetKind, number: Int): String? {
+        if (kind == HomeWidgetKind.CUSTOM) {
+            val inst = CwInstances.get(number) ?: return null
+            val def = CwLibrary.find(inst.defId)
+            val custom = HomeWidgetItem(
+                column = 0,
+                row = 0,
+                columnSpan = inst.cols.coerceIn(1, HOME_COLUMNS),
+                rowSpan = inst.rows.coerceIn(1, HOME_ROWS),
+                label = def?.name ?: "自定义",
+                kind = kind,
+                square = false,
+                copy = number,
+            )
+            items[custom.id] = custom
+            return custom.id
+        }
         val base = items[widgetBaseId(kind)] as? HomeWidgetItem ?: return null
         val item = HomeWidgetItem(
             column = base.column,
@@ -148,6 +166,36 @@ internal class HomeLayoutState private constructor() {
         return true
     }
 
+    // 现在桌面上空着的页（一个东西都没有）
+    fun emptyPages(): Set<Int> =
+        (0 until pageCount).filter { p -> list.none { it.page == p } }.toSet()
+
+    // 把空页删掉，keep 里的页先留着；返回原来停着的那一页现在排第几
+    fun dropEmptyPages(keep: Set<Int>, current: Int): Int {
+        val gone = (0 until pageCount).filter { p -> p !in keep && list.none { it.page == p } }.toMutableList()
+        if (gone.size >= pageCount) gone.removeAt(gone.size - 1)
+        if (gone.isEmpty()) return current
+        list.toList().filter { it.page >= 0 }.forEach { p ->
+            val shift = gone.count { it < p.page }
+            if (shift > 0) put(HomePlacement(p.id, p.page - shift, p.column, p.row))
+        }
+        pageCount -= gone.size
+        return (current - gone.count { it < current }).coerceIn(0, pageCount - 1)
+    }
+
+    // 桌面整个恢复成刚装好的样子；返回被清掉的组件副本，方便外面把它们的内容一起清理
+    fun resetToDefault(): List<Pair<HomeWidgetKind, Int>> {
+        val copies = list.mapNotNull { HomeCatalog.widgetCopyOf(it.id) }
+        HomeCatalog.clearFolders()
+        HomeCatalog.clearWidgetCopies()
+        list.clear()
+        folderNames.clear()
+        hidden.clear()
+        HomeCatalog.defaults.forEach { list.add(it) }
+        pageCount = HOME_PAGE_COUNT
+        return copies
+    }
+
     fun removeWidget(id: String): Boolean {
         if (HomeCatalog.items[id] !is HomeWidgetItem) return false
         if (find(id) == null) return false
@@ -168,6 +216,7 @@ internal class HomeLayoutState private constructor() {
     }
 
     fun addWidgetKind(kind: HomeWidgetKind, page: Int): String? {
+        if (kind == HomeWidgetKind.CUSTOM) return null
         val baseId = HomeCatalog.widgetBaseId(kind)
         if (baseId in hidden) {
             if (!placeWidgetOrNewPage(baseId, page)) return null
@@ -180,6 +229,69 @@ internal class HomeLayoutState private constructor() {
             return null
         }
         return id
+    }
+
+    // 把组件库里的一个自定义组件放到桌面上（每放一次就是一个新的，各自存各自的内容）
+    fun addCustomWidget(defId: String, cols: Int, rows: Int, page: Int): String? {
+        val n = CwInstances.create(defId, cols, rows)
+        val id = HomeCatalog.registerWidgetCopy(HomeWidgetKind.CUSTOM, n)
+        if (id == null) {
+            CwInstances.remove(n)
+            return null
+        }
+        if (!placeWidgetOrNewPage(id, page)) {
+            HomeCatalog.items.remove(id)
+            CwInstances.remove(n)
+            return null
+        }
+        return id
+    }
+
+    // 改桌面上某个自定义组件的大小，放不下就不改
+    fun resizeCustom(id: String, cols: Int, rows: Int): Boolean {
+        val info = HomeCatalog.widgetCopyOf(id) ?: return false
+        if (info.first != HomeWidgetKind.CUSTOM) return false
+        val old = HomeCatalog.items[id] as? HomeWidgetItem ?: return false
+        val cur = find(id) ?: return false
+        val c2 = cols.coerceIn(1, HOME_COLUMNS)
+        val r2 = rows.coerceIn(1, HOME_ROWS)
+        if (old.columnSpan == c2 && old.rowSpan == r2) return true
+        val snapshot = list.toList()
+        HomeCatalog.items[id] = HomeWidgetItem(
+            column = cur.column,
+            row = cur.row,
+            columnSpan = c2,
+            rowSpan = r2,
+            label = old.label,
+            kind = HomeWidgetKind.CUSTOM,
+            square = false,
+            copy = info.second,
+        )
+        val c = cur.column.coerceIn(0, HOME_COLUMNS - c2)
+        val r = cur.row.coerceIn(0, HOME_ROWS - r2)
+        var ok = false
+        if (isFree(cur.page, c, r, id)) {
+            put(HomePlacement(id, cur.page, c, r))
+            ok = true
+        } else if (pushAside(id, cur, cur.page, c, r)) {
+            ok = true
+        } else {
+            val spot = nearestFree(cur.page, c, r, id)
+            if (spot != null) {
+                put(HomePlacement(id, cur.page, spot.first, spot.second))
+                ok = true
+            } else {
+                ok = placeNear(id, cur.page, c, r)
+            }
+        }
+        if (!ok) {
+            HomeCatalog.items[id] = old
+            list.clear()
+            list.addAll(snapshot)
+            return false
+        }
+        CwInstances.setSize(info.second, c2, r2)
+        return true
     }
 
     private fun placeWidgetOrNewPage(id: String, page: Int): Boolean {
@@ -516,6 +628,7 @@ internal class HomeLayoutState private constructor() {
             }
             if (HomeCatalog.baseIds.any { state.find(it) == null && it !in state.hidden }) return defaultState()
             state.normalizeDock()
+            state.dropEmptyPages(emptySet(), 0)
             return state
         }
 

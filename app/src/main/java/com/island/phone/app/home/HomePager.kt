@@ -1,5 +1,6 @@
 package com.island.phone.app.home
 
+import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -53,6 +54,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.island.phone.app.home.widget.custom.CwInstances
+import com.island.phone.app.home.widget.custom.CwLibrary
 import com.island.phone.app.home.widget.weekDateText
 import com.island.phone.app.home.widget.weekDayText
 import com.island.phone.core.theme.IslandTheme
@@ -82,7 +85,11 @@ fun HomePager(modifier: Modifier = Modifier) {
     var weekAvatar by remember { mutableStateOf("") }
     var photoSources by remember { mutableStateOf(HomeWidgetTextStore.DefaultPhotoSources) }
     var photoCaptions by remember { mutableStateOf(HomeWidgetTextStore.DefaultPhotoCaptions) }
-    val layout = remember { HomeLayoutState.load(runBlocking { layoutStore.placements.first() }) }
+    val layout = remember {
+        CwLibrary.init(context)
+        CwInstances.init(context)
+        HomeLayoutState.load(runBlocking { layoutStore.placements.first() })
+    }
     val geo = remember { HomeGeometry() }
     geo.density = LocalDensity.current.density
 
@@ -92,6 +99,7 @@ fun HomePager(modifier: Modifier = Modifier) {
     var editing by remember { mutableStateOf(false) }
     var dragId by remember { mutableStateOf<String?>(null) }
     var lastDragId by remember { mutableStateOf<String?>(null) }
+    var dragEmpty by remember { mutableStateOf<Set<Int>>(emptySet()) }
     var dragFromDock by remember { mutableStateOf(false) }
     var dragPointer by remember { mutableStateOf(Offset.Zero) }
     var dragGrab by remember { mutableStateOf(Offset.Zero) }
@@ -103,15 +111,32 @@ fun HomePager(modifier: Modifier = Modifier) {
     var renameVisible by remember { mutableStateOf(false) }
     var movingApp by remember { mutableStateOf<String?>(null) }
     var pageMenu by remember { mutableStateOf(false) }
+    var resetMenu by remember { mutableStateOf(false) }
     var widgetMenu by remember { mutableStateOf(false) }
     var removingWidget by remember { mutableStateOf<String?>(null) }
     var styleTarget by remember { mutableStateOf<HomeWidgetItem?>(null) }
+    var customTarget by remember { mutableStateOf<HomeWidgetItem?>(null) }
+    var customBusy by remember { mutableStateOf(false) }
     var scrollTo by remember { mutableStateOf<Int?>(null) }
     val today = remember(editorVisible) { LocalDate.now() }
     val pagerState = rememberPagerState(pageCount = { layout.pageCount })
     val angle = rememberWobbleAngle(editing)
     val shownFolder = openFolder ?: lastFolder
     val saveLayout: () -> Unit = { scope.launch { layoutStore.save(layout.encode()) } }
+    val pruneEmpty: (Set<Int>) -> Unit = { keep ->
+        val before = layout.pageCount
+        val to = layout.dropEmptyPages(keep, pagerState.currentPage)
+        if (layout.pageCount != before) {
+            saveLayout()
+            if (to != pagerState.currentPage) scrollTo = to
+        }
+    }
+    val finishEdit: () -> Unit = {
+        editing = false
+        dragId = null
+        edgeDir = 0
+        pruneEmpty(emptySet())
+    }
     val openFolderAt: (Int) -> Unit = { n ->
         lastFolder = n
         openFolder = n
@@ -135,9 +160,7 @@ fun HomePager(modifier: Modifier = Modifier) {
     }
 
     BackHandler(enabled = editing) {
-        editing = false
-        dragId = null
-        edgeDir = 0
+        finishEdit()
     }
 
     BackHandler(enabled = openFolder != null) {
@@ -176,10 +199,11 @@ fun HomePager(modifier: Modifier = Modifier) {
             .pointerInput(Unit) {
                 detectDragGesturesAfterLongPress(
                     onDragStart = { offset ->
-                        if (!editorVisible && openFolder == null) {
+                        if (!editorVisible && openFolder == null && !widgetMenu && !customBusy) {
                             editing = true
                             val hit = geo.hit(layout, pagerState.currentPage, offset.x, offset.y)
                             if (hit != null && !pagerState.isScrollInProgress) {
+                                dragEmpty = layout.emptyPages()
                                 dragId = hit.id
                                 lastDragId = hit.id
                                 dragFromDock = hit.fromDock
@@ -226,11 +250,13 @@ fun HomePager(modifier: Modifier = Modifier) {
                                 }
                                 if (moved) scope.launch { layoutStore.save(layout.encode()) }
                             }
+                            pruneEmpty(dragEmpty)
                         }
                         dragId = null
                         edgeDir = 0
                     },
                     onDragCancel = {
+                        if (dragId != null) pruneEmpty(dragEmpty)
                         dragId = null
                         edgeDir = 0
                     },
@@ -252,7 +278,9 @@ fun HomePager(modifier: Modifier = Modifier) {
                     )
                     if (editing) {
                         HomeWidgetRemoveBadge(Modifier.align(Alignment.TopStart)) { removingWidget = item.id }
-                        HomeWidgetStyleBadge(Modifier.align(Alignment.TopEnd)) { styleTarget = item }
+                        HomeWidgetStyleBadge(Modifier.align(Alignment.TopEnd)) {
+                            if (item.kind == HomeWidgetKind.CUSTOM) customTarget = item else styleTarget = item
+                        }
                     }
                 }
                 is HomeAppItem -> if (item.isFolder()) {
@@ -292,7 +320,7 @@ fun HomePager(modifier: Modifier = Modifier) {
                 HorizontalPager(
                     state = pagerState,
                     modifier = Modifier.fillMaxSize(),
-                    userScrollEnabled = !editorVisible && dragId == null && openFolder == null,
+                    userScrollEnabled = !editorVisible && dragId == null && openFolder == null && !widgetMenu && !customBusy,
                 ) { page ->
                     HomePage(
                         page = page,
@@ -366,6 +394,12 @@ fun HomePager(modifier: Modifier = Modifier) {
                 HomeWidgetAddButton { widgetMenu = true }
             }
 
+            HomeResetButton(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding(),
+            ) { resetMenu = true }
+
             val doneSource = remember { MutableInteractionSource() }
             Box(
                 Modifier
@@ -373,9 +407,7 @@ fun HomePager(modifier: Modifier = Modifier) {
                     .statusBarsPadding()
                     .height(44.dp)
                     .clickable(interactionSource = doneSource, indication = null) {
-                        editing = false
-                        dragId = null
-                        edgeDir = 0
+                        finishEdit()
                     }
                     .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center,
@@ -434,20 +466,23 @@ fun HomePager(modifier: Modifier = Modifier) {
         )
 
         IosActionSheet(
-            visible = widgetMenu,
-            actions = HomeWidgetKind.values().map { kind ->
-                SheetAction(title = HomeCatalog.items[HomeCatalog.widgetBaseId(kind)]?.label ?: "") {
-                    widgetMenu = false
-                    val placedId = layout.addWidgetKind(kind, pagerState.currentPage)
-                    if (placedId != null) {
-                        saveLayout()
-                        val placed = layout.find(placedId)?.page ?: -1
-                        if (placed >= 0) scrollTo = placed
+            visible = resetMenu,
+            actions = listOf(
+                SheetAction(title = "恢复默认桌面", destructive = true) {
+                    resetMenu = false
+                    val copies = layout.resetToDefault()
+                    openFolder = null
+                    dragId = null
+                    edgeDir = 0
+                    saveLayout()
+                    scrollTo = 0
+                    scope.launch {
+                        copies.forEach { clearWidgetCopyData(context, store, it.first, it.second) }
                     }
-                }
-            },
+                },
+            ),
             cancelText = "取消",
-            onDismiss = { widgetMenu = false },
+            onDismiss = { resetMenu = false },
         )
 
         IosActionSheet(
@@ -458,29 +493,14 @@ fun HomePager(modifier: Modifier = Modifier) {
                     removingWidget = null
                     if (widgetId != null) {
                         val copyInfo = HomeCatalog.widgetCopyOf(widgetId)
+                        val keepEmpty = layout.emptyPages()
                         if (layout.removeWidget(widgetId)) {
+                            pruneEmpty(keepEmpty)
                             saveLayout()
                             if (copyInfo != null) {
                                 val kind = copyInfo.first
                                 val copy = copyInfo.second
-                                scope.launch {
-                                    when (kind) {
-                                        HomeWidgetKind.DATE -> store.resetDateLines(copy)
-                                        HomeWidgetKind.QUOTE -> store.resetQuoteLines(copy)
-                                        HomeWidgetKind.WEEK -> {
-                                            val old = store.weekAvatarOf(copy).first()
-                                            HomeWidgetImages.commit(context, emptyList(), listOf(old))
-                                            store.resetWeek(copy)
-                                        }
-                                        HomeWidgetKind.PHOTOS -> {
-                                            val old = store.photoSourcesOf(copy).first()
-                                            HomeWidgetImages.commit(context, emptyList(), old)
-                                            store.resetPhotos(copy)
-                                        }
-                                        HomeWidgetKind.WORD -> {}
-                                    }
-                                    store.resetStyle(kind.name, copy)
-                                }
+                                scope.launch { clearWidgetCopyData(context, store, kind, copy) }
                             }
                         }
                     }
@@ -640,7 +660,74 @@ fun HomePager(modifier: Modifier = Modifier) {
             store = store,
             onConsumed = { styleTarget = null },
         )
+
+        HomeCustomWidgetController(
+            trigger = customTarget,
+            layout = layout,
+            onConsumed = { customTarget = null },
+            onLayoutChanged = { saveLayout() },
+            onBusy = { customBusy = it },
+        )
+
+        HomeWidgetLibrary(
+            visible = widgetMenu,
+            store = store,
+            onAddBuiltin = { kind ->
+                widgetMenu = false
+                val placedId = layout.addWidgetKind(kind, pagerState.currentPage)
+                if (placedId != null) {
+                    saveLayout()
+                    val placed = layout.find(placedId)?.page ?: -1
+                    if (placed >= 0) scrollTo = placed
+                }
+            },
+            onAddCustom = { defId, cols, rows ->
+                val placedId = layout.addCustomWidget(defId, cols, rows, pagerState.currentPage)
+                if (placedId != null) {
+                    widgetMenu = false
+                    saveLayout()
+                    val placed = layout.find(placedId)?.page ?: -1
+                    if (placed >= 0) scrollTo = placed
+                    true
+                } else {
+                    false
+                }
+            },
+            onDismiss = { widgetMenu = false },
+        )
     }
+}
+
+// 把一个被移除的组件副本的文字、图片、样式都清掉
+private suspend fun clearWidgetCopyData(
+    context: Context,
+    store: HomeWidgetTextStore,
+    kind: HomeWidgetKind,
+    copy: Int,
+) {
+    when (kind) {
+        HomeWidgetKind.DATE -> store.resetDateLines(copy)
+        HomeWidgetKind.QUOTE -> store.resetQuoteLines(copy)
+        HomeWidgetKind.WEEK -> {
+            val old = store.weekAvatarOf(copy).first()
+            HomeWidgetImages.commit(context, emptyList(), listOf(old))
+            store.resetWeek(copy)
+        }
+        HomeWidgetKind.PHOTOS -> {
+            val old = store.photoSourcesOf(copy).first()
+            HomeWidgetImages.commit(context, emptyList(), old)
+            store.resetPhotos(copy)
+        }
+        HomeWidgetKind.WORD -> {}
+        HomeWidgetKind.CUSTOM -> {
+            val inst = CwInstances.get(copy)
+            if (inst != null) {
+                HomeWidgetImages.commit(context, emptyList(), inst.images.values.toList())
+                CwInstances.remove(copy)
+            }
+        }
+    }
+    store.resetStyle(kind.name, copy)
 }
 
 @Composable
@@ -652,6 +739,35 @@ private fun HomePageDots(count: Int, current: Int, modifier: Modifier = Modifier
                 Modifier
                     .size(8.dp)
                     .background(colors.label.copy(alpha = if (index == current) 0.85f else 0.25f), CircleShape),
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeResetButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val colors = IslandTheme.colors
+    val source = remember { MutableInteractionSource() }
+    Box(
+        modifier
+            .height(44.dp)
+            .clickable(interactionSource = source, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .height(30.dp)
+                .background(colors.fill, RoundedCornerShape(50))
+                .padding(horizontal = 12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            BasicText(
+                text = "恢复默认桌面",
+                style = TextStyle(
+                    color = colors.accent,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
             )
         }
     }

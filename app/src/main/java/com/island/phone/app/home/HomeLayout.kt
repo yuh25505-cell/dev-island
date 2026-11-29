@@ -3,7 +3,7 @@ package com.island.phone.app.home
 const val HOME_COLUMNS = 4
 const val HOME_ROWS = 6
 
-enum class HomeWidgetKind { DATE, QUOTE, WORD, WEEK, PHOTOS }
+enum class HomeWidgetKind { DATE, QUOTE, WORD, WEEK, PHOTOS, CUSTOM }
 
 sealed interface HomeItem {
     val column: Int

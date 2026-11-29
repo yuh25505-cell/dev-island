@@ -12,6 +12,7 @@ internal fun widgetKindLabel(kind: HomeWidgetKind): String = when (kind) {
     HomeWidgetKind.WORD -> "单词"
     HomeWidgetKind.WEEK -> "周历"
     HomeWidgetKind.PHOTOS -> "相片"
+    HomeWidgetKind.CUSTOM -> "自定义"
 }
 
 internal fun widgetClassNames(kind: HomeWidgetKind): List<String> = when (kind) {
@@ -35,6 +36,7 @@ internal fun widgetClassNames(kind: HomeWidgetKind): List<String> = when (kind) 
         "photo-card", "photo-polaroid",
         "photo-caption", "photo-caption-1", "photo-caption-2", "photo-caption-3", "photo-caption-4",
     )
+    HomeWidgetKind.CUSTOM -> emptyList()
 }
 
 internal fun widgetStyleTemplate(kind: HomeWidgetKind): String {

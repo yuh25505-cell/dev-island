@@ -18,6 +18,31 @@
 外框固定是长方形，里面想做圆形、爱心、星星、花瓣都行，用 `border-radius`、`clip-path`、`transform` 来做。
 改尺寸后组件会重新运行，脚本里的变量会回到初始值，但用 `widget.setState` 存的东西不会丢。
 脚本里用 `widget.width` 和 `widget.height` 可以拿到组件实际的宽和高。
+### 想做正方形（和内置组件对齐）
+桌面的格子不是正方形，每格的高比宽大一点，所以 2×2 的区域其实是「宽略小于高」的长方形。内置组件的做法是：取宽和高里较短的那条边当边长，画一个正方形，贴在这块区域的左上角。
+想让自己的组件和内置组件对齐，就这样写：
+```html
+<div class="wrap">
+  <div class="card" id="card">你的内容</div>
+</div>
+```
+```css
+* { margin: 0; padding: 0; box-sizing: border-box; }
+.wrap { width: 100%; height: 100%; display: flex; align-items: flex-start; justify-content: flex-start; }
+.card { flex-shrink: 0; overflow: hidden; }
+```
+```js
+var card = document.getElementById('card');
+var s = Math.min(widget.width, widget.height);
+card.style.width = s + 'px';
+card.style.height = s + 'px';
+card.style.borderRadius = Math.round(s * 0.22) + 'px';
+card.style.padding = Math.round(s * 0.09) + 'px';
+```
+- 圆角用边长的 22% 左右，和内置组件最接近。
+- 字号、间距也用 `s` 乘一个比例来算（比如 `s * 0.1`），这样换尺寸也好看。
+- 想要居中就把 `.wrap` 的两个 `flex-start` 改成 `center`，但这样会和内置组件上下错开。
+- 只有想要正方形时才这样做。想铺满整块区域，就照常写 `width:100%;height:100%`。
 
 ## 3. 网页结构、样式、脚本怎么写
 ### 只写内容，不写外壳
@@ -193,7 +218,28 @@ function draw(t) {
 requestAnimationFrame(draw);
 ```
 - `canvas` 的 `width`、`height` 属性是画布的像素大小，样式里的宽高是显示大小。
+- 想固定画布大小（比如做一个小图标），可以在脚本里同时设置属性和样式：
+```js
+var S = 64;
+var icon = document.getElementById('icon');
+icon.width = S;
+icon.height = S;
+icon.style.width = S + 'px';
+icon.style.height = S + 'px';
+```
 - 能用的画法：`fillRect` `strokeRect` `clearRect`；路径 `beginPath` `moveTo` `lineTo` `arc` `arcTo` `ellipse` `rect` `roundRect` `quadraticCurveTo` `bezierCurveTo` `closePath`，再 `fill` `stroke` `clip`；文字 `fillText` `strokeText` `measureText`；变换 `translate` `rotate` `scale` `transform` `setTransform` `save` `restore`；渐变 `createLinearGradient` `createRadialGradient`；还有阴影、虚线、`globalAlpha`、`globalCompositeOperation`。
+- 画整圆用 `arc(x, y, r, 0, Math.PI * 2)`。如果你的岛屿机版本低于 0.1.41，整圆会画不出来，可以拆成两个半圆，在新旧版本里都能用：
+```js
+function circ(c, x, y, r) {
+  c.arc(x, y, r, 0, Math.PI);
+  c.arc(x, y, r, Math.PI, Math.PI * 2);
+}
+ctx.beginPath();
+circ(ctx, 50, 50, 20);
+ctx.fill();
+```
+- 想「挖掉」一块（比如做月牙、做图钉中间的孔）：先画好形状，再把 `globalCompositeOperation` 设成 `'destination-out'`，画要挖掉的形状，最后改回 `'source-over'`。
+- 圆环进度：用 `arc` 从 `-Math.PI / 2`（正上方）开始，画到 `-Math.PI / 2 + Math.PI * 2 * 进度`，再把 `lineCap` 设成 `'round'` 就是圆头。
 - 不支持：`drawImage`、`getImageData`、图案填充。
 
 ## 6. 存档（计数器、记录）
@@ -326,6 +372,8 @@ var w = device.getWeather();
 - 没允许定位时，按网络地址大概定位到城市，天气照样能看，只是不够精确。想更精确，可以让用户点一下组件，脚本里调用 `device.requestLocation()`。
 - 点击在桌面编辑模式下不生效，组件库里的预览也不能点。
 - 要有网络。没网时显示上次的结果，一次都没成功过的话 `w.status` 是 "error"。
+- `w.isDay` 可以用来晴天画太阳、晚上画月亮。
+- 地点名如果接口给的是繁体，手机不是繁体环境时会自动转成简体。
 - 数据来源：天气和空气质量来自 Open-Meteo，地点名来自 BigDataCloud，没允许定位时的大概位置来自 ipwho.is。查询时会把位置发给它们。
 - 空气质量用的是美国标准，数字和国内的天气软件可能对不上。
 ```js
@@ -456,7 +504,9 @@ ISLAND-WIDGET-V1
 - 读 `widget.isDark` 想拿最新的日夜间：请用 `widget.onThemeChange`。
 - 电量显示一直不变：`device.getBattery()` 只读一次，要放进 `setInterval` 里反复读。
 - 天气一直是「加载中」：第一次查需要几秒，要用 `setInterval` 反复读；一直不出来请检查手机有没有网。
-- 脚本里用到的元素，网页结构里要写上对应的 `id`，不然脚本会报错。
+- 脚本里用到的元素，网页结构里要写上对应的 `id`，不然脚本会报错，后面的内容也不会显示。
+- 做了「正方形」组件，但和内置组件对不齐：桌面格子不是正方形，请用第 2 章的写法，取较短的边当边长并贴在左上角。
+- 画布里的圆画不出来（只剩半截或空白）：如果岛屿机版本低于 0.1.41，整圆要拆成两个半圆，见第 5 章。
 
 ## 13. 常用例子
 ### 13.1 头像卡（2×2）
@@ -608,7 +658,7 @@ widget.onReady(async function () {
 });
 ```
 ### 13.5 电量卡和天气卡
-电量卡的完整例子在第 9 章最后，可以直接复制使用。天气卡的读取写法也在第 9 章。
+电量卡的完整例子在第 9 章最后，可以直接复制使用。天气卡的读取写法也在第 9 章。想做成和内置组件对齐的正方形卡片，外层按第 2 章的写法包一层。
 ### 13.6 经期记录（4×2，用户填内容）
 可填内容：`lastPeriodStart`（上次日期，默认 2026-11-01）、`cycleDays`（周期天数，默认 28）、`themeColor`（主题色，默认 #d34d74）。
 ```html
@@ -707,6 +757,8 @@ if (isNaN(last)) {
 6. 日间和夜间都要好看，颜色用 light-dark(日间值, 夜间值)。
 7. 需要读手机电量用 device.getBattery()，读手机型号、剩余空间用 device.getInfo()，读天气用 device.getWeather()，它们直接返回对象，要显示最新的值就放进 setInterval 里反复读。天气第一次没有数据（available 是 false）时要显示「加载中」。
 8. 脚本里用到的元素，网页结构里都要写上对应的 id。
+9. 如果要做成正方形卡片：桌面格子不是正方形，请用外层 wrap 加 card 的写法，边长取 Math.min(widget.width, widget.height)，贴左上角，圆角取边长的 22%，字号和间距都按边长乘比例来算。
+10. 画布里画整圆，请拆成两个半圆（先 arc 0 到 Math.PI，再 arc Math.PI 到 Math.PI * 2）。
 我想要的组件是：（在这里写）
 ```
 想让 AI 直接给你一份能导入的内容，就再加一句「请按第 11 章的导入格式输出」，把它复制下来，在组件库点「导入」，选「从剪贴板导入」。
@@ -721,5 +773,6 @@ if (isNaN(last)) {
 - 要记住东西：用 `widget.setState` 和 `widget.getState`。
 - 要读手机电量、型号、剩余空间：用 `device.getBattery()` 和 `device.getInfo()`。
 - 要读当地天气：用 `device.getWeather()`，要让用户开定位就调用 `device.requestLocation()`。
+- 要做和内置组件对齐的正方形：取 `Math.min(widget.width, widget.height)` 当边长，贴左上角，圆角取边长的 22%。
 - 日间夜间两套颜色：用 `light-dark()`。
 - 要分享：导出，别人导入。

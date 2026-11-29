@@ -45,6 +45,7 @@ import com.island.phone.core.theme.IslandTheme
 import com.island.phone.data.settings.ApiKind
 import com.island.phone.data.settings.ApiKindConfig
 import com.island.phone.data.settings.ApiStore
+import com.island.phone.data.settings.builtinModels
 import com.island.phone.net.ModelLister
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -68,14 +69,19 @@ fun ApiModelPickScreen(kindKey: String, onBack: () -> Unit) {
     LaunchedEffect(reload) {
         loading = true
         error = null
-        val c = store.kindConfigs.first()[kind]
-        when {
-            c == null || c.baseUrl.isBlank() -> error = "接口地址还没填"
-            c.apiKey.isBlank() -> error = "密钥还没填"
-            else -> {
-                val result = ModelLister.fetch(c.format, c.baseUrl.trim(), c.apiKey.trim())
-                val e = result.error
-                if (e != null) error = describeApiError(e) else models = result.models
+        val builtin = kind.builtinModels()
+        if (builtin.isNotEmpty()) {
+            models = builtin
+        } else {
+            val c = store.kindConfigs.first()[kind]
+            when {
+                c == null || c.baseUrl.isBlank() -> error = "接口地址还没填"
+                c.apiKey.isBlank() -> error = "密钥还没填"
+                else -> {
+                    val result = ModelLister.fetch(c.format, c.baseUrl.trim(), c.apiKey.trim())
+                    val e = result.error
+                    if (e != null) error = describeApiError(e) else models = result.models
+                }
             }
         }
         loading = false

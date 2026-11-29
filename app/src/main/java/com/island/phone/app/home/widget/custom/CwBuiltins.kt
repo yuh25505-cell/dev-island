@@ -378,4 +378,7 @@ internal fun Interp.installBuiltins() {
         }
     }
     g["Promise"] = promiseFn
+
+    // ---- 真实手机数据：device.getBattery() / device.getInfo() ----
+    installDevice()
 }

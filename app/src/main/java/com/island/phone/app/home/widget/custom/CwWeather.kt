@@ -59,6 +59,18 @@ internal object CwWeather {
         c.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
             c.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
+    // 地点名如果是繁体字（比如“天河區”），手机不是繁体环境时转成简体
+    private fun toHans(s: String): String {
+        if (s.isEmpty()) return s
+        val loc = Locale.getDefault()
+        if (loc.language == "zh" && (loc.country == "TW" || loc.country == "HK" || loc.country == "MO")) return s
+        return try {
+            android.icu.text.Transliterator.getInstance("Hant-Hans").transliterate(s)
+        } catch (e: Throwable) {
+            s
+        }
+    }
+
     // 给脚本：device.getWeather()，马上返回现有的结果，过期了在后台自己去更新
     fun read(): JsObject {
         val o = JsObject()
@@ -86,7 +98,7 @@ internal object CwWeather {
         o.props["max"] = if (s != null) Math.round(s.max).toDouble() else -999.0
         o.props["aqi"] = if (s != null) s.aqi else -1.0
         o.props["air"] = if (s != null) aqiText(s.aqi) else ""
-        o.props["city"] = if (s != null) s.city else ""
+        o.props["city"] = if (s != null) toHans(s.city) else ""
         o.props["updated"] = if (s != null) s.updated.toDouble() else 0.0
         o.props["isDay"] = if (s != null) s.isDay else true
         return o

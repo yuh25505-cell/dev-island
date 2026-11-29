@@ -28,7 +28,6 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -43,10 +42,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.island.phone.app.home.widget.custom.CustomWidgetView
 import com.island.phone.app.home.widget.custom.CwCodec
 import com.island.phone.app.home.widget.custom.CwDef
-import com.island.phone.app.home.widget.custom.CwLibraryStore
-import com.island.phone.app.home.widget.custom.CustomWidgetView
+import com.island.phone.app.home.widget.custom.CwLibrary
 import com.island.phone.core.theme.IslandTheme
 import com.island.phone.data.files.HomeWidgetStyleTransfer
 import com.island.phone.data.settings.HomeWidgetTextStore
@@ -55,40 +54,45 @@ import com.island.phone.ui.dialog.IosAlertDialog
 import com.island.phone.ui.dialog.IosTextEditDialog
 import com.island.phone.ui.dialog.IosToast
 import com.island.phone.ui.dialog.SheetAction
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 private val LibSizes = listOf(1 to 1, 2 to 1, 2 to 2, 4 to 1, 4 to 2, 2 to 3, 4 to 3, 2 to 4, 4 to 4)
 
-// 组件库：看所有组件的真实预览、新建、导入、导出
+// 组件库：看所有组件的真实预览、新建、导入、导出、编辑、添加到桌面
 @Composable
 internal fun HomeWidgetLibrary(
     visible: Boolean,
     store: HomeWidgetTextStore,
     onAddBuiltin: (HomeWidgetKind) -> Unit,
+    onAddCustom: (String, Int, Int) -> Boolean,
     onDismiss: () -> Unit,
 ) {
-    if (visible) LibraryBody(store, onAddBuiltin, onDismiss)
+    if (visible) LibraryBody(store, onAddBuiltin, onAddCustom, onDismiss)
 }
 
 @Composable
 private fun LibraryBody(
     store: HomeWidgetTextStore,
     onAddBuiltin: (HomeWidgetKind) -> Unit,
+    onAddCustom: (String, Int, Int) -> Boolean,
     onDismiss: () -> Unit,
 ) {
     val colors = IslandTheme.colors
     val dark = colors.background.luminance() < 0.5f
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
-    val libStore = remember { CwLibraryStore(context) }
-    val defs = remember { mutableStateListOf<CwDef>().apply { addAll(libStore.load()) } }
+    remember {
+        CwLibrary.init(context)
+        0
+    }
+    val defs = CwLibrary.defs
     var picking by remember { mutableStateOf(false) }
     var nameMode by remember { mutableStateOf(0) }
     var nameInit by remember { mutableStateOf("") }
     var pendCols by remember { mutableStateOf(2) }
     var pendRows by remember { mutableStateOf(2) }
     var menuId by remember { mutableStateOf<String?>(null) }
+    var editingId by remember { mutableStateOf<String?>(null) }
     var step by remember { mutableStateOf(0) }
     var alertVisible by remember { mutableStateOf(false) }
     var alertTitle by remember { mutableStateOf("") }
@@ -96,10 +100,6 @@ private fun LibraryBody(
     var toastVisible by remember { mutableStateOf(false) }
     var toastText by remember { mutableStateOf("") }
 
-    val persist: () -> Unit = {
-        val snap = defs.toList()
-        scope.launch(Dispatchers.IO) { libStore.save(snap) }
-    }
     val showToast: (String) -> Unit = { text ->
         toastText = text
         toastVisible = true
@@ -118,8 +118,7 @@ private fun LibraryBody(
             if (d == null) {
                 showAlert("导入失败", r.error ?: "内容不对")
             } else {
-                defs.add(0, d)
-                persist()
+                CwLibrary.add(d, 0)
                 showToast("已导入")
             }
         }
@@ -215,7 +214,7 @@ private fun LibraryBody(
                     val cellW = (maxWidth - 32.dp) / HOME_COLUMNS
                     LazyColumn(Modifier.fillMaxSize()) {
                         item { LibSection("内置组件") }
-                        items(HomeWidgetKind.values().toList(), key = { "b_" + it.name }) { kind ->
+                        items(HomeWidgetKind.values().filter { it != HomeWidgetKind.CUSTOM }, key = { "b_" + it.name }) { kind ->
                             val item = HomeCatalog.items[HomeCatalog.widgetBaseId(kind)] as? HomeWidgetItem
                             if (item != null) {
                                 LibCard(
@@ -239,11 +238,15 @@ private fun LibraryBody(
                                 )
                             }
                         }
-                        items(defs, key = { it.id }) { d ->
+                        items(defs.toList(), key = { it.id }) { d ->
                             LibCard(
                                 title = d.name,
-                                actionText = "更多",
+                                actionText = "添加",
                                 onAction = {
+                                    if (!onAddCustom(d.id, d.cols, d.rows)) showToast("放不下了")
+                                },
+                                secondText = "更多",
+                                onSecond = {
                                     menuId = d.id
                                     step = 1
                                 },
@@ -276,6 +279,10 @@ private fun LibraryBody(
         IosActionSheet(
             visible = step == 1,
             actions = listOf(
+                SheetAction(title = "编辑组件") {
+                    step = 0
+                    editingId = current?.id
+                },
                 SheetAction(title = "重命名") {
                     step = 0
                     nameInit = current?.name ?: ""
@@ -286,8 +293,7 @@ private fun LibraryBody(
                     val d = current
                     if (d != null) {
                         val at = defs.indexOfFirst { it.id == d.id }
-                        defs.add(at + 1, d.copy(id = CwCodec.newId(), name = d.name + " 副本"))
-                        persist()
+                        CwLibrary.add(d.copy(id = CwCodec.newId(), name = d.name + " 副本"), at + 1)
                         showToast("已复制")
                     }
                 },
@@ -329,8 +335,7 @@ private fun LibraryBody(
                     step = 0
                     val d = current
                     if (d != null) {
-                        defs.removeAll { it.id == d.id }
-                        persist()
+                        CwLibrary.remove(d.id)
                         showToast("已删除")
                     }
                 },
@@ -366,17 +371,13 @@ private fun LibraryBody(
             onSave = { lines ->
                 val name = (lines.firstOrNull() ?: "").trim()
                 if (nameMode == 1) {
-                    defs.add(0, CwCodec.newDef(name, pendCols, pendRows))
-                    persist()
+                    val d = CwCodec.newDef(name, pendCols, pendRows)
+                    CwLibrary.add(d, 0)
                     picking = false
-                    showToast("已新建")
+                    editingId = d.id
                 } else {
                     val d = current
-                    if (d != null) {
-                        val at = defs.indexOfFirst { it.id == d.id }
-                        if (at >= 0) defs[at] = d.copy(name = name.ifBlank { CwCodec.DefaultName })
-                        persist()
-                    }
+                    if (d != null) CwLibrary.replace(d.copy(name = name.ifBlank { CwCodec.DefaultName }))
                 }
                 nameMode = 0
             },
@@ -397,6 +398,11 @@ private fun LibraryBody(
             text = toastText,
             onDismiss = { toastVisible = false },
         )
+
+        val ed = editingId
+        if (ed != null) {
+            HomeWidgetEditor(defId = ed, onBack = { editingId = null })
+        }
     }
 }
 
@@ -425,10 +431,30 @@ private fun LibSection(text: String) {
 }
 
 @Composable
+private fun LibPill(text: String, onClick: () -> Unit) {
+    val colors = IslandTheme.colors
+    Box(
+        Modifier
+            .height(30.dp)
+            .background(colors.fill, RoundedCornerShape(50))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        BasicText(
+            text = text,
+            style = TextStyle(color = colors.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+        )
+    }
+}
+
+@Composable
 private fun LibCard(
     title: String,
     actionText: String,
     onAction: () -> Unit,
+    secondText: String? = null,
+    onSecond: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val colors = IslandTheme.colors
@@ -441,19 +467,11 @@ private fun LibCard(
                 overflow = TextOverflow.Ellipsis,
                 style = TextStyle(color = colors.label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
             )
-            Box(
-                Modifier
-                    .height(30.dp)
-                    .background(colors.fill, RoundedCornerShape(50))
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onAction)
-                    .padding(horizontal = 14.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                BasicText(
-                    text = actionText,
-                    style = TextStyle(color = colors.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-                )
+            if (secondText != null) {
+                LibPill(secondText, onSecond)
+                Spacer(Modifier.size(8.dp))
             }
+            LibPill(actionText, onAction)
         }
         content()
     }

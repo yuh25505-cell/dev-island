@@ -4,10 +4,12 @@ import com.island.phone.net.ApiAdapter
 import com.island.phone.net.ApiConfig
 import com.island.phone.net.ApiErrorKind
 import com.island.phone.net.ApiException
+import com.island.phone.net.ApiFormat
 import com.island.phone.net.ChatEvent
 import com.island.phone.net.ChatRequest
 import com.island.phone.net.ChatRole
 import com.island.phone.net.buildPost
+import com.island.phone.net.completeChatUrl
 import com.island.phone.net.errorFromJson
 import com.island.phone.net.parseJson
 import com.island.phone.net.textOrNull
@@ -49,7 +51,7 @@ internal class GeminiAdapter : ApiAdapter {
 
         val headers = linkedMapOf("x-goog-api-key" to config.apiKey)
         headers.putAll(config.extraHeaders)
-        return buildPost(config.baseUrl.trim(), body, headers)
+        return buildPost(completeChatUrl(ApiFormat.GEMINI, config.baseUrl, config.model, stream), body, headers)
     }
 
     override fun parseChunk(eventName: String?, data: String): List<ChatEvent> {

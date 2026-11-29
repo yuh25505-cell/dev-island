@@ -49,7 +49,7 @@ fun HomeFirstPage(
                             HomeWidgetKind.DATE -> DateWidget(lines = dateLines, onClick = onEditDate)
                             HomeWidgetKind.QUOTE -> QuoteWidget(lines = quoteLines, onClick = onEditQuote)
                             HomeWidgetKind.WORD -> WordWidget()
-                            HomeWidgetKind.WEEK, HomeWidgetKind.PHOTOS -> Unit
+                            HomeWidgetKind.WEEK, HomeWidgetKind.PHOTOS, HomeWidgetKind.CUSTOM -> Unit
                         }
                     }
                 }

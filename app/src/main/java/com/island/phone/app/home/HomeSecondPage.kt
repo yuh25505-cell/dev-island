@@ -57,7 +57,7 @@ fun HomeSecondPage(
                                 captions = photoCaptions,
                                 onClick = onEditPhotos,
                             )
-                            HomeWidgetKind.DATE, HomeWidgetKind.QUOTE, HomeWidgetKind.WORD -> Unit
+                            HomeWidgetKind.DATE, HomeWidgetKind.QUOTE, HomeWidgetKind.WORD, HomeWidgetKind.CUSTOM -> Unit
                         }
                     }
                 }

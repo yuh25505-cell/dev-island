@@ -8,4 +8,9 @@ sealed interface Route {
     data object ApiPresets : Route
     data class ApiKindPage(val kindKey: String) : Route
     data class ApiPresetEdit(val id: String) : Route
+    data object SystemSettings : Route
+    data object SystemNotify : Route
+    data object SystemBackground : Route
+    data object SystemBackup : Route
+    data object SystemStorage : Route
 }

@@ -18,6 +18,11 @@ import com.island.phone.app.settings.api.ApiKindScreen
 import com.island.phone.app.settings.api.ApiListScreen
 import com.island.phone.app.settings.api.ApiPresetEditScreen
 import com.island.phone.app.settings.api.ApiPresetsScreen
+import com.island.phone.app.settings.system.BackgroundActivityScreen
+import com.island.phone.app.settings.system.BackupScreen
+import com.island.phone.app.settings.system.StorageScreen
+import com.island.phone.app.settings.system.SystemNotifyScreen
+import com.island.phone.app.settings.system.SystemSettingsScreen
 import com.island.phone.core.nav.IslandNavHost
 import com.island.phone.core.nav.IslandNavigator
 import com.island.phone.core.nav.Route
@@ -43,6 +48,7 @@ fun IslandApp(mode: ThemeMode, onModeChange: (ThemeMode) -> Unit) {
                     onModeChange = onModeChange,
                     onOpenAccount = { navigator.push(Route.Account) },
                     onOpenApi = { navigator.push(Route.ApiList) },
+                    onOpenSystem = { navigator.push(Route.SystemSettings) },
                 )
                 Route.Account -> AccountScreen(onBack = { navigator.pop() })
                 Route.ApiList -> ApiListScreen(
@@ -63,6 +69,17 @@ fun IslandApp(mode: ThemeMode, onModeChange: (ThemeMode) -> Unit) {
                     id = route.id,
                     onBack = { navigator.pop() },
                 )
+                Route.SystemSettings -> SystemSettingsScreen(
+                    onBack = { navigator.pop() },
+                    onOpenNotify = { navigator.push(Route.SystemNotify) },
+                    onOpenBackground = { navigator.push(Route.SystemBackground) },
+                    onOpenBackup = { navigator.push(Route.SystemBackup) },
+                    onOpenStorage = { navigator.push(Route.SystemStorage) },
+                )
+                Route.SystemNotify -> SystemNotifyScreen(onBack = { navigator.pop() })
+                Route.SystemBackground -> BackgroundActivityScreen(onBack = { navigator.pop() })
+                Route.SystemBackup -> BackupScreen(onBack = { navigator.pop() })
+                Route.SystemStorage -> StorageScreen(onBack = { navigator.pop() })
             }
         }
         if (locked) {

@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.delay
 
@@ -63,6 +64,7 @@ internal fun CustomWidgetView(
     onErrors: (List<String>) -> Unit = {},
 ) {
     val density = LocalDensity.current.density
+    CwDevice.attach(LocalContext.current)
     val curSave by rememberUpdatedState(onSave)
     val curToast by rememberUpdatedState(onToast)
     val curErrors by rememberUpdatedState(onErrors)

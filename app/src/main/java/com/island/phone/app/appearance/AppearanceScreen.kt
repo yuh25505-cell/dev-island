@@ -37,7 +37,7 @@ fun AppearanceScreen(
     val emojiName = ap.emojiFonts.firstOrNull { it.id == ap.emojiFontId }?.name?.take(10) ?: "系统默认"
 
     Box(Modifier.fillMaxSize()) {
-        SettingsPage(title = "外观", largeTitle = true, backText = "桌面", onBack = onBack) {
+        SettingsPage(title = "外观", largeTitle = true, onTitleClick = onBack) {
             SettingsGroup {
                 SettingsRow(
                     title = "日夜模式",

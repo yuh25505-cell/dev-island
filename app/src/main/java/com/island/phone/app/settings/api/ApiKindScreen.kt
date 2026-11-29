@@ -18,55 +18,92 @@ import com.island.phone.app.settings.SettingsGap
 import com.island.phone.app.settings.SettingsGroup
 import com.island.phone.app.settings.SettingsPage
 import com.island.phone.app.settings.SettingsRow
+import com.island.phone.app.settings.SettingsSliderRow
 import com.island.phone.app.settings.SettingsSwitchRow
+import com.island.phone.core.theme.IslandTheme
 import com.island.phone.data.settings.ApiKind
+import com.island.phone.data.settings.ApiKindConfig
+import com.island.phone.data.settings.ApiPreset
 import com.island.phone.data.settings.ApiStore
+import com.island.phone.net.ApiConfig
 import com.island.phone.net.ApiErrorKind
 import com.island.phone.net.ApiException
+import com.island.phone.net.ApiFormat
 import com.island.phone.net.ApiProbe
 import com.island.phone.net.ChatClient
+import com.island.phone.ui.dialog.FormField
 import com.island.phone.ui.dialog.IosActionSheet
 import com.island.phone.ui.dialog.IosAlertDialog
+import com.island.phone.ui.dialog.IosFormDialog
+import com.island.phone.ui.dialog.IosToast
 import com.island.phone.ui.dialog.SheetAction
 import kotlinx.coroutines.launch
+import java.util.Locale
+import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
+
+private enum class KindField { URL, KEY, MODEL, NEW_PRESET }
 
 @Composable
 fun ApiKindScreen(
     kindKey: String,
     onBack: () -> Unit,
     onOpenPresets: () -> Unit,
+    onOpenModels: () -> Unit,
 ) {
+    val colors = IslandTheme.colors
     val kind = ApiKind.fromKey(kindKey) ?: ApiKind.CHAT
     val context = LocalContext.current.applicationContext
     val store = remember { ApiStore(context) }
     val scope = rememberCoroutineScope()
     val presets by rememberApiPresets(store)
-    val bindings by rememberApiBindings(store)
-    val binding = bindings[kind]
-    val preset = presets.firstOrNull { it.id == binding?.presetId }
+    val configs by rememberApiKindConfigs(store)
+    val cfg = configs[kind] ?: ApiKindConfig(stream = kind.chatLike)
+    val linked = presets.firstOrNull { it.id == cfg.presetId }
 
     var presetSheet by remember { mutableStateOf(false) }
+    var formatSheet by remember { mutableStateOf(false) }
+    var clearSheet by remember { mutableStateOf(false) }
+    var field by remember { mutableStateOf(KindField.URL) }
+    var dialogOn by remember { mutableStateOf(false) }
     var testing by remember { mutableStateOf(false) }
     var resultOn by remember { mutableStateOf(false) }
     var resultTitle by remember { mutableStateOf("") }
     var resultMessage by remember { mutableStateOf("") }
+    var toastOn by remember { mutableStateOf(false) }
+    var toastText by remember { mutableStateOf("") }
+
+    val save: (ApiKindConfig) -> Unit = { scope.launch { store.saveKindConfig(kind, it) } }
+    val toast: (String) -> Unit = {
+        toastText = it
+        toastOn = true
+    }
+    val openField: (KindField) -> Unit = {
+        field = it
+        dialogOn = true
+    }
 
     val runTest: () -> Unit = {
         scope.launch {
             testing = true
-            val config = store.configFor(kind)
             val problem = when {
-                config == null -> "还没有选择预设"
-                config.baseUrl.isBlank() -> "接口地址还没填"
-                config.apiKey.isBlank() -> "密钥还没填"
-                kind.chatLike && config.model.isBlank() -> "模型名还没填"
+                cfg.baseUrl.isBlank() -> "接口地址还没填"
+                cfg.apiKey.isBlank() -> "密钥还没填"
+                kind.chatLike && cfg.model.isBlank() -> "模型名还没填"
                 else -> null
             }
-            if (config == null || problem != null) {
+            if (problem != null) {
                 resultTitle = "无法测试"
-                resultMessage = problem.orEmpty()
+                resultMessage = problem
             } else {
+                val config = ApiConfig(
+                    format = cfg.format,
+                    baseUrl = cfg.baseUrl.trim(),
+                    apiKey = cfg.apiKey.trim(),
+                    model = cfg.model.trim(),
+                    stream = cfg.stream,
+                    temperature = cfg.temperature,
+                )
                 val error = try {
                     if (kind.chatLike) ChatClient().testConnection(config) else ApiProbe.probe(config)
                 } catch (e: CancellationException) {
@@ -79,7 +116,7 @@ fun ApiKindScreen(
                     resultMessage = if (kind.chatLike) "" else "服务器可以连上，密钥没有被拒绝"
                 } else {
                     resultTitle = "连接失败"
-                    resultMessage = describeError(error)
+                    resultMessage = describeApiError(error)
                 }
             }
             resultOn = true
@@ -87,33 +124,93 @@ fun ApiKindScreen(
         }
     }
 
+    val fieldLabel = when (field) {
+        KindField.URL -> "接口地址"
+        KindField.KEY -> "密钥"
+        KindField.MODEL -> "模型"
+        KindField.NEW_PRESET -> "预设名称"
+    }
+    val fieldMax = when (field) {
+        KindField.URL -> 300
+        KindField.KEY -> 300
+        KindField.MODEL -> 100
+        KindField.NEW_PRESET -> 30
+    }
+    val fieldValue = when (field) {
+        KindField.URL -> cfg.baseUrl
+        KindField.KEY -> cfg.apiKey
+        KindField.MODEL -> cfg.model
+        KindField.NEW_PRESET -> ""
+    }
+
     Box(Modifier.fillMaxSize()) {
-        SettingsPage(title = kind.label, largeTitle = false, backText = "API 设置", onBack = onBack) {
+        SettingsPage(title = kind.label, largeTitle = false, backText = "设置", onBack = onBack) {
             Spacer(Modifier.height(20.dp))
-            val showStream = kind.chatLike && binding != null
             SettingsGroup {
                 SettingsRow(
-                    title = "预设",
-                    value = if (preset != null) shortText(presetTitle(preset), 14) else "未选择",
-                    divider = showStream,
+                    title = "预设方案",
+                    value = if (linked != null) shortText(presetTitle(linked), 12) else "自定义",
+                    divider = false,
                     onClick = { presetSheet = true },
                 )
-                if (showStream) {
+            }
+            SettingsGap()
+            SettingsGroup {
+                SettingsRow(title = "格式", value = formatLabel(cfg.format)) { formatSheet = true }
+                SettingsRow(
+                    title = "接口地址",
+                    value = if (cfg.baseUrl.isBlank()) {
+                        "未填写"
+                    } else {
+                        shortText(cfg.baseUrl.removePrefix("https://").removePrefix("http://"), 14)
+                    },
+                ) { openField(KindField.URL) }
+                SettingsRow(title = "密钥", value = if (cfg.apiKey.isBlank()) "未填写" else "已填写") {
+                    openField(KindField.KEY)
+                }
+                SettingsRow(
+                    title = "模型",
+                    value = if (cfg.model.isBlank()) "未填写" else shortText(cfg.model, 14),
+                ) { openField(KindField.MODEL) }
+                SettingsActionRow(title = "拉取模型", onClick = onOpenModels)
+            }
+            SettingsGap()
+            SettingsGroup {
+                SettingsSwitchRow(
+                    title = "流式输出",
+                    checked = cfg.stream,
+                    divider = kind == ApiKind.CHAT,
+                ) { v -> save(cfg.copy(stream = v)) }
+                if (kind == ApiKind.CHAT) {
+                    val t = cfg.temperature
                     SettingsSwitchRow(
-                        title = "流式输出",
-                        checked = binding?.stream ?: true,
-                        divider = false,
-                        onChange = { on -> scope.launch { store.setStream(kind, on) } },
-                    )
+                        title = "自定义温度",
+                        checked = t != null,
+                        divider = t != null,
+                    ) { on -> save(cfg.copy(temperature = if (on) 0.7 else null)) }
+                    if (t != null) {
+                        SettingsSliderRow(
+                            title = "温度",
+                            valueText = String.format(Locale.US, "%.1f", t),
+                            value = t.toFloat(),
+                            min = 0f,
+                            max = 2f,
+                            step = 0.1f,
+                        ) { v -> save(cfg.copy(temperature = Math.round(v * 10f) / 10.0)) }
+                    }
                 }
             }
             SettingsGap()
             SettingsGroup {
                 SettingsActionRow(
                     title = if (testing) "测试中…" else "测试连接",
-                    enabled = preset != null && !testing,
+                    enabled = !testing,
                     onClick = runTest,
                 )
+            }
+            SettingsGap()
+            SettingsGroup {
+                SettingsActionRow(title = "清空这项设置", color = colors.red) { clearSheet = true }
             }
         }
 
@@ -122,9 +219,41 @@ fun ApiKindScreen(
             actions = buildList {
                 presets.forEach { p ->
                     add(
-                        SheetAction(title = presetTitle(p), selected = p.id == binding?.presetId) {
+                        SheetAction(title = presetTitle(p), selected = p.id == cfg.presetId) {
                             presetSheet = false
-                            scope.launch { store.bind(kind, p.id) }
+                            save(
+                                cfg.copy(
+                                    format = p.format,
+                                    baseUrl = p.baseUrl,
+                                    apiKey = p.apiKey,
+                                    model = p.model,
+                                    presetId = p.id,
+                                ),
+                            )
+                        },
+                    )
+                }
+                add(
+                    SheetAction(title = "存为新预设") {
+                        presetSheet = false
+                        openField(KindField.NEW_PRESET)
+                    },
+                )
+                if (linked != null) {
+                    add(
+                        SheetAction(title = "更新当前预设") {
+                            presetSheet = false
+                            scope.launch {
+                                store.savePreset(
+                                    linked.copy(
+                                        format = cfg.format,
+                                        baseUrl = cfg.baseUrl,
+                                        apiKey = cfg.apiKey,
+                                        model = cfg.model,
+                                    ),
+                                )
+                            }
+                            toast("已更新预设")
                         },
                     )
                 }
@@ -134,17 +263,60 @@ fun ApiKindScreen(
                         onOpenPresets()
                     },
                 )
-                if (binding != null) {
-                    add(
-                        SheetAction(title = "不使用", destructive = true) {
-                            presetSheet = false
-                            scope.launch { store.unbind(kind) }
-                        },
-                    )
-                }
             },
             cancelText = "取消",
             onDismiss = { presetSheet = false },
+        )
+
+        IosActionSheet(
+            visible = formatSheet,
+            actions = ApiFormat.values().map { f ->
+                SheetAction(title = formatLabel(f), selected = cfg.format == f) {
+                    formatSheet = false
+                    save(cfg.copy(format = f))
+                }
+            },
+            cancelText = "取消",
+            onDismiss = { formatSheet = false },
+        )
+
+        IosActionSheet(
+            visible = clearSheet,
+            actions = listOf(
+                SheetAction(title = "清空这项设置", destructive = true) {
+                    clearSheet = false
+                    scope.launch { store.clearKindConfig(kind) }
+                },
+            ),
+            cancelText = "取消",
+            onDismiss = { clearSheet = false },
+        )
+
+        IosFormDialog(
+            visible = dialogOn,
+            title = fieldLabel,
+            fields = listOf(FormField(label = fieldLabel, maxLength = fieldMax)),
+            values = listOf(fieldValue),
+            saveText = "保存",
+            cancelText = "取消",
+            onSave = { v ->
+                val text = v.firstOrNull().orEmpty().trim()
+                when (field) {
+                    KindField.URL -> save(cfg.copy(baseUrl = text))
+                    KindField.KEY -> save(cfg.copy(apiKey = text))
+                    KindField.MODEL -> save(cfg.copy(model = text))
+                    KindField.NEW_PRESET -> if (text.isNotBlank()) {
+                        val id = UUID.randomUUID().toString()
+                        scope.launch {
+                            store.savePreset(ApiPreset(id, text, cfg.format, cfg.baseUrl, cfg.apiKey, cfg.model))
+                            store.saveKindConfig(kind, cfg.copy(presetId = id))
+                        }
+                        toast("已保存预设")
+                    }
+                }
+                dialogOn = false
+            },
+            onDismiss = { dialogOn = false },
         )
 
         IosAlertDialog(
@@ -154,21 +326,7 @@ fun ApiKindScreen(
             okText = "好",
             onDismiss = { resultOn = false },
         )
-    }
-}
 
-private fun describeError(e: ApiException): String {
-    val head = when (e.kind) {
-        ApiErrorKind.AUTH -> "密钥不对或没有权限"
-        ApiErrorKind.BAD_URL -> "接口地址不对"
-        ApiErrorKind.TIMEOUT -> "连接超时"
-        ApiErrorKind.NETWORK -> "网络有问题"
-        ApiErrorKind.RATE_LIMIT -> "请求太频繁"
-        ApiErrorKind.SERVER -> "服务器出错了"
-        ApiErrorKind.BAD_REQUEST -> "请求被拒绝，可能是模型名不对"
-        ApiErrorKind.PARSE -> "服务返回的内容看不懂"
-        ApiErrorKind.EMPTY -> "没有返回内容"
+        IosToast(visible = toastOn, text = toastText, onDismiss = { toastOn = false })
     }
-    val detail = e.message.orEmpty().take(120)
-    return if (detail.isBlank() || detail == head) head else "$head\n$detail"
 }

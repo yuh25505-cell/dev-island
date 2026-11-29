@@ -55,7 +55,7 @@ fun StorageScreen(onBack: () -> Unit) {
     fun show(bytes: Long?): String = if (bytes == null) "…" else StorageTools.formatSize(bytes)
 
     Box(Modifier.fillMaxSize()) {
-        SettingsPage(title = "数据与存储", largeTitle = false, backText = "系统设置", onBack = onBack) {
+        SettingsPage(title = "数据与存储", largeTitle = false, backText = "设置", onBack = onBack) {
             Spacer(Modifier.height(20.dp))
             SettingsGroup {
                 ValueRow("聊天数据", show(sizes?.data), true)

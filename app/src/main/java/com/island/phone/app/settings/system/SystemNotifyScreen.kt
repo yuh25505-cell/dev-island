@@ -29,7 +29,7 @@ fun SystemNotifyScreen(onBack: () -> Unit) {
     val tick = rememberResumeTick()
     val allowed = remember(tick) { NotificationManagerCompat.from(context).areNotificationsEnabled() }
 
-    SettingsPage(title = "系统通知", largeTitle = false, backText = "系统设置", onBack = onBack) {
+    SettingsPage(title = "系统通知", largeTitle = false, backText = "设置", onBack = onBack) {
         Spacer(Modifier.height(20.dp))
         SettingsGroup {
             SettingsSwitchRow(title = "回复完成通知", checked = on) { v ->

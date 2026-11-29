@@ -16,6 +16,7 @@ import com.island.phone.app.settings.AccountScreen
 import com.island.phone.app.settings.SettingsScreen
 import com.island.phone.app.settings.api.ApiKindScreen
 import com.island.phone.app.settings.api.ApiListScreen
+import com.island.phone.app.settings.api.ApiModelPickScreen
 import com.island.phone.app.settings.api.ApiPresetEditScreen
 import com.island.phone.app.settings.api.ApiPresetsScreen
 import com.island.phone.app.settings.system.BackgroundActivityScreen
@@ -47,8 +48,12 @@ fun IslandApp(mode: ThemeMode, onModeChange: (ThemeMode) -> Unit) {
                     mode = mode,
                     onModeChange = onModeChange,
                     onOpenAccount = { navigator.push(Route.Account) },
-                    onOpenApi = { navigator.push(Route.ApiList) },
-                    onOpenSystem = { navigator.push(Route.SystemSettings) },
+                    onOpenPresets = { navigator.push(Route.ApiPresets) },
+                    onOpenKind = { key -> navigator.push(Route.ApiKindPage(key)) },
+                    onOpenNotify = { navigator.push(Route.SystemNotify) },
+                    onOpenBackground = { navigator.push(Route.SystemBackground) },
+                    onOpenBackup = { navigator.push(Route.SystemBackup) },
+                    onOpenStorage = { navigator.push(Route.SystemStorage) },
                 )
                 Route.Account -> AccountScreen(onBack = { navigator.pop() })
                 Route.ApiList -> ApiListScreen(
@@ -64,9 +69,14 @@ fun IslandApp(mode: ThemeMode, onModeChange: (ThemeMode) -> Unit) {
                     kindKey = route.kindKey,
                     onBack = { navigator.pop() },
                     onOpenPresets = { navigator.push(Route.ApiPresets) },
+                    onOpenModels = { navigator.push(Route.ApiModelPick(route.kindKey)) },
                 )
                 is Route.ApiPresetEdit -> ApiPresetEditScreen(
                     id = route.id,
+                    onBack = { navigator.pop() },
+                )
+                is Route.ApiModelPick -> ApiModelPickScreen(
+                    kindKey = route.kindKey,
                     onBack = { navigator.pop() },
                 )
                 Route.SystemSettings -> SystemSettingsScreen(

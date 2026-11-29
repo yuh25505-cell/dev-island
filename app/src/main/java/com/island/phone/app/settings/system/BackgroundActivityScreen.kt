@@ -44,7 +44,7 @@ fun BackgroundActivityScreen(onBack: () -> Unit) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        SettingsPage(title = "角色后台活动", largeTitle = false, backText = "系统设置", onBack = onBack) {
+        SettingsPage(title = "角色后台活动", largeTitle = false, backText = "设置", onBack = onBack) {
             Spacer(Modifier.height(20.dp))
             SettingsGroup {
                 SettingsSwitchRow(title = "角色后台活动", checked = enabled, divider = enabled) { v ->

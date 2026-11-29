@@ -38,7 +38,7 @@ fun ApiPresetsScreen(
     val scope = rememberCoroutineScope()
     val presets by rememberApiPresets(store)
 
-    SettingsPage(title = "预设池", largeTitle = false, backText = "API 设置", onBack = onBack) {
+    SettingsPage(title = "预设池", largeTitle = false, backText = "设置", onBack = onBack) {
         Spacer(Modifier.height(20.dp))
         if (presets.isEmpty()) {
             Box(

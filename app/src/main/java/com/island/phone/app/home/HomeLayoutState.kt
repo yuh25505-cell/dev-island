@@ -166,6 +166,36 @@ internal class HomeLayoutState private constructor() {
         return true
     }
 
+    // 现在桌面上空着的页（一个东西都没有）
+    fun emptyPages(): Set<Int> =
+        (0 until pageCount).filter { p -> list.none { it.page == p } }.toSet()
+
+    // 把空页删掉，keep 里的页先留着；返回原来停着的那一页现在排第几
+    fun dropEmptyPages(keep: Set<Int>, current: Int): Int {
+        val gone = (0 until pageCount).filter { p -> p !in keep && list.none { it.page == p } }.toMutableList()
+        if (gone.size >= pageCount) gone.removeAt(gone.size - 1)
+        if (gone.isEmpty()) return current
+        list.toList().filter { it.page >= 0 }.forEach { p ->
+            val shift = gone.count { it < p.page }
+            if (shift > 0) put(HomePlacement(p.id, p.page - shift, p.column, p.row))
+        }
+        pageCount -= gone.size
+        return (current - gone.count { it < current }).coerceIn(0, pageCount - 1)
+    }
+
+    // 桌面整个恢复成刚装好的样子；返回被清掉的组件副本，方便外面把它们的内容一起清理
+    fun resetToDefault(): List<Pair<HomeWidgetKind, Int>> {
+        val copies = list.mapNotNull { HomeCatalog.widgetCopyOf(it.id) }
+        HomeCatalog.clearFolders()
+        HomeCatalog.clearWidgetCopies()
+        list.clear()
+        folderNames.clear()
+        hidden.clear()
+        HomeCatalog.defaults.forEach { list.add(it) }
+        pageCount = HOME_PAGE_COUNT
+        return copies
+    }
+
     fun removeWidget(id: String): Boolean {
         if (HomeCatalog.items[id] !is HomeWidgetItem) return false
         if (find(id) == null) return false
@@ -598,6 +628,7 @@ internal class HomeLayoutState private constructor() {
             }
             if (HomeCatalog.baseIds.any { state.find(it) == null && it !in state.hidden }) return defaultState()
             state.normalizeDock()
+            state.dropEmptyPages(emptySet(), 0)
             return state
         }
 

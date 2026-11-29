@@ -1,6 +1,8 @@
 package com.island.phone.app.home
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -24,7 +26,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,14 +40,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -58,6 +68,9 @@ private sealed class GuideBlock {
     class Bullet(val text: String) : GuideBlock()
     class Code(val text: String) : GuideBlock()
 }
+
+// 搜索结果：在第几块、属于哪一章、匹配到的那段文字
+private class GuideHit(val blockIndex: Int, val chapter: String, val text: String)
 
 // 把教程文件按行拆成块：## 章标题、### 小标题、- 列表、三个反引号包起来的代码、其他每行一段
 private fun parseGuide(raw: String): List<GuideBlock> {
@@ -93,6 +106,56 @@ private fun parseGuide(raw: String): List<GuideBlock> {
     return out
 }
 
+private fun blockText(b: GuideBlock): String = when (b) {
+    is GuideBlock.Chapter -> b.title
+    is GuideBlock.Sub -> b.title
+    is GuideBlock.Para -> b.text
+    is GuideBlock.Bullet -> b.text
+    is GuideBlock.Code -> b.text
+}
+
+// 在教程里找包含搜索词的块（不分大小写），最多给 60 条
+private fun searchGuide(blocks: List<GuideBlock>, query: String): List<GuideHit> {
+    val q = query.trim().lowercase()
+    if (q.isEmpty()) return emptyList()
+    val out = ArrayList<GuideHit>()
+    var chapter = ""
+    for ((i, b) in blocks.withIndex()) {
+        if (b is GuideBlock.Chapter) chapter = b.title
+        var text = blockText(b)
+        if (b is GuideBlock.Code) {
+            val line = text.lines().firstOrNull { it.lowercase().contains(q) }
+            if (line == null) continue
+            text = line.trim()
+        } else if (!text.lowercase().contains(q)) {
+            continue
+        }
+        out.add(GuideHit(i, chapter, text))
+        if (out.size >= 60) break
+    }
+    return out
+}
+
+// 搜索结果里把匹配到的字高亮
+private fun hitText(text: String, query: String, color: Color): AnnotatedString {
+    val q = query.trim().lowercase()
+    val clean = text.replace("**", "").replace("`", "")
+    val low = clean.lowercase()
+    val at = low.indexOf(q)
+    if (at < 0 || low.length != clean.length) return AnnotatedString(clean.take(80))
+    val start = maxOf(0, at - 16)
+    val end = minOf(clean.length, at + q.length + 50)
+    val pre = if (start > 0) "…" else ""
+    val post = if (end < clean.length) "…" else ""
+    return buildAnnotatedString {
+        append(pre)
+        append(clean.substring(start, at))
+        withStyle(SpanStyle(color = color, fontWeight = FontWeight.Bold)) { append(clean.substring(at, at + q.length)) }
+        append(clean.substring(at + q.length, end))
+        append(post)
+    }
+}
+
 // 行内格式：反引号包起来的显示成代码样式，两个星号包起来的加粗
 private fun guideInline(text: String, codeBg: Color, codeColor: Color): AnnotatedString = buildAnnotatedString {
     var i = 0
@@ -120,12 +183,13 @@ private fun guideInline(text: String, codeBg: Color, codeColor: Color): Annotate
     }
 }
 
-// 自定义组件教程页：目录、正文、代码可复制、可以复制全文发给 AI
+// 自定义组件教程页：搜索、目录、正文、代码可复制、可复制全文、可导出文件
 @Composable
 internal fun HomeWidgetGuide(onBack: () -> Unit) {
     val colors = IslandTheme.colors
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
+    val focus = LocalFocusManager.current
     val raw = remember {
         try {
             context.assets.open("widget_guide.md").bufferedReader(Charsets.UTF_8).use { it.readText() }
@@ -136,8 +200,12 @@ internal fun HomeWidgetGuide(onBack: () -> Unit) {
     val blocks = remember(raw) { parseGuide(raw) }
     val chapterIdx = remember(blocks) { blocks.indices.filter { blocks[it] is GuideBlock.Chapter } }
     val listState = rememberLazyListState()
+    var query by remember { mutableStateOf("") }
+    var pendingScroll by remember { mutableStateOf(-1) }
     var toastVisible by remember { mutableStateOf(false) }
     var toastText by remember { mutableStateOf("") }
+    val searching = query.isNotBlank()
+    val hits = remember(blocks, query) { searchGuide(blocks, query) }
 
     val showToast: (String) -> Unit = { text ->
         toastText = text
@@ -146,8 +214,31 @@ internal fun HomeWidgetGuide(onBack: () -> Unit) {
     val copy: (String) -> Unit = { text ->
         showToast(if (HomeWidgetStyleTransfer.copyText(context, text)) "已复制" else "复制失败")
     }
+    val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) {
+            scope.launch {
+                if (HomeWidgetStyleTransfer.write(context, uri, raw)) showToast("已保存") else showToast("保存失败")
+            }
+        }
+    }
 
-    BackHandler(enabled = true) { onBack() }
+    // 从搜索结果点进来后，等正文显示出来再滚到那一块
+    LaunchedEffect(query, pendingScroll) {
+        if (query.isEmpty() && pendingScroll >= 0) {
+            listState.scrollToItem(pendingScroll)
+            pendingScroll = -1
+        }
+    }
+
+    // 左滑/右滑返回：有搜索词先清掉搜索词，再次返回才退出教程
+    BackHandler(enabled = true) {
+        if (query.isNotEmpty()) {
+            query = ""
+            focus.clearFocus()
+        } else {
+            onBack()
+        }
+    }
 
     Box(
         Modifier
@@ -158,7 +249,7 @@ internal fun HomeWidgetGuide(onBack: () -> Unit) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Box(Modifier.fillMaxWidth().height(44.dp)) {
                 BasicText(
-                    text = "自定义组件教程",
+                    text = "组件教程",
                     modifier = Modifier.align(Alignment.Center),
                     style = TextStyle(color = colors.label, fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
                 )
@@ -168,7 +259,43 @@ internal fun HomeWidgetGuide(onBack: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     GuideTextButton("返回") { onBack() }
-                    GuideTextButton("复制全文") { copy(raw) }
+                    Row {
+                        GuideTextButton("复制") { copy(raw) }
+                        GuideTextButton("导出") { exportPicker.launch("岛屿机自定义组件教程.txt") }
+                    }
+                }
+            }
+
+            Row(
+                Modifier
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .fillMaxWidth()
+                    .height(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(colors.fill)
+                    .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (query.isEmpty()) {
+                        BasicText(
+                            text = "搜索教程",
+                            style = TextStyle(color = colors.label.copy(alpha = 0.35f), fontSize = 15.sp),
+                        )
+                    }
+                    BasicTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        singleLine = true,
+                        textStyle = TextStyle(color = colors.label, fontSize = 15.sp),
+                        cursorBrush = SolidColor(colors.accent),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (query.isNotEmpty()) {
+                    GuidePill("清除") { query = "" }
                 }
             }
 
@@ -184,6 +311,55 @@ internal fun HomeWidgetGuide(onBack: () -> Unit) {
                             modifier = Modifier.padding(16.dp),
                             style = TextStyle(color = colors.label.copy(alpha = 0.4f), fontSize = 15.sp),
                         )
+                    }
+                } else if (searching) {
+                    if (hits.isEmpty()) {
+                        item(key = "none") {
+                            BasicText(
+                                text = "没有找到",
+                                modifier = Modifier.padding(16.dp),
+                                style = TextStyle(color = colors.label.copy(alpha = 0.4f), fontSize = 15.sp),
+                            )
+                        }
+                    } else {
+                        itemsIndexed(hits, key = { i, _ -> "s$i" }) { _, h ->
+                            Column(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                    ) {
+                                        focus.clearFocus()
+                                        pendingScroll = h.blockIndex + 1
+                                        query = ""
+                                    }
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                            ) {
+                                if (h.chapter.isNotEmpty()) {
+                                    BasicText(
+                                        text = h.chapter,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = TextStyle(color = colors.label.copy(alpha = 0.45f), fontSize = 12.sp),
+                                    )
+                                }
+                                BasicText(
+                                    text = hitText(h.text, query, colors.accent),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(top = 2.dp),
+                                    style = TextStyle(color = colors.label, fontSize = 15.sp, lineHeight = 21.sp),
+                                )
+                            }
+                            Box(
+                                Modifier
+                                    .padding(start = 16.dp)
+                                    .fillMaxWidth()
+                                    .height(0.5.dp)
+                                    .background(colors.separator),
+                            )
+                        }
                     }
                 } else {
                     item(key = "toc") {

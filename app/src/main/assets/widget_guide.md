@@ -47,6 +47,7 @@ document.getElementById('btn').onclick = function () {
 - 变量 `let` `const` `var`，箭头函数，模板字符串，解构，展开，`?.`，`??`，`async` 和 `await`。
 - 数学 `Math`，日期 `Date`，`JSON`，数组和字符串的常用方法，`Object.keys` `Object.values` `Object.entries` `Object.assign`。
 - 定时器 `setTimeout` `setInterval`，动画帧 `requestAnimationFrame`。
+- 读手机真实数据 `device`，见第 9 章。
 - 暂时不支持：`class`、正则表达式（像 /abc/ 这种写法）、`Map`、`Set`、`Symbol`、生成器、联网。
 - `console.log` 在组件里看不到。想看结果，用 `widget.toast('内容')`，或者写到元素的文字里。
 - `alert` 会变成一条提示，`confirm` 永远返回 true，`prompt` 返回空。
@@ -195,7 +196,7 @@ requestAnimationFrame(draw);
 - 能用的画法：`fillRect` `strokeRect` `clearRect`；路径 `beginPath` `moveTo` `lineTo` `arc` `arcTo` `ellipse` `rect` `roundRect` `quadraticCurveTo` `bezierCurveTo` `closePath`，再 `fill` `stroke` `clip`；文字 `fillText` `strokeText` `measureText`；变换 `translate` `rotate` `scale` `transform` `setTransform` `save` `restore`；渐变 `createLinearGradient` `createRadialGradient`；还有阴影、虚线、`globalAlpha`、`globalCompositeOperation`。
 - 不支持：`drawImage`、`getImageData`、图案填充。
 
-## 6. 存档（桌宠、计数器、记录）
+## 6. 存档（计数器、记录）
 想做关掉再打开还记得上次状态的组件，用 `widget` 的存档功能。每个放在桌面上的组件有自己独立的存档。
 - `widget.onReady(函数)`：组件启动好之后执行。
 - `widget.getState('名字')`：读一项，返回 Promise，用 `await` 或 `.then` 拿结果。
@@ -223,7 +224,7 @@ widget.onReady(async function () {
 - 改代码不会清存档。想清掉：桌面编辑模式点组件右上角按钮，选「清除存档」。
 - 把组件从桌面移走，它的存档会一起清掉。
 - 脚本里的变量不会保留，改尺寸、改内容、重新运行后都会重新开始，需要留下的一定要用 `setState`。
-- 组件不在桌面显示时，定时器不会跑。想做「不看的时候也在变化」的东西，就存一个时间，下次打开时算过去了多久（见第 12 章的桌宠）。
+- 组件不在桌面显示时，定时器不会跑。想做「不看的时候也在变化」的东西，就存一个时间，下次打开时算过去了多久。
 
 ## 7. 日间与夜间
 - 组件自动跟着岛屿机当前的日间或夜间走（跟随系统、手动切换都一样）。切换时组件不会重新运行。
@@ -266,16 +267,104 @@ var title = root.dataset.title;
 ```
 ### 用「可填内容」还是用「存档」
 - 用户要手动输入的资料（生日、目标、称呼、主题色）：用可填内容。
-- 组件自己累积的数据（饥饿值、点击次数、累计时长）：用存档。
+- 组件自己累积的数据（点击次数、累计时长、连续打卡天数）：用存档。
 - 两个可以一起用：可填内容放初始资料，存档放运行中变化的状态。
 
-## 9. 组件库
+## 9. 读取手机真实数据
+组件可以读手机本身的数据，比如真实电量、手机型号、剩余空间。这些数据来自手机，不是岛屿机里的内容，所以做电量卡、手机信息卡都可以。
+读这些数据不需要给岛屿机额外开权限。脚本里直接用全局的 `device`，不需要先 `onReady`。
+### 电量 device.getBattery()
+调用后马上拿到一个对象（不是 Promise，不用 `await`）：
+```js
+var b = device.getBattery();
+// b.available   能不能读到电量，true 或 false
+// b.level       电量百分比，0 到 100
+// b.charging    是不是正在充电（充满了也算 true）
+// b.full        是不是已经充满
+// b.plugged     充电方式："none" 没插电，"ac" 插电源，"usb" 接 USB，"wireless" 无线充电
+// b.status      状态："charging" 充电中，"discharging" 放电中，"full" 已充满，"notcharging" 没在充电，"unknown" 不知道
+// b.temperature 电池温度，单位摄氏度，读不到是 -1
+// b.voltage     电池电压，单位伏，读不到是 -1
+```
+### 手机信息 device.getInfo()
+同样马上拿到一个对象：
+```js
+var i = device.getInfo();
+// i.brand        品牌，比如 Xiaomi
+// i.model        型号
+// i.android      安卓版本，比如 14
+// i.sdk          安卓版本号（数字）
+// i.language     手机语言，比如 zh-CN
+// i.timezone     时区，比如 Asia/Shanghai
+// i.storageTotal 存储总空间，单位 GB
+// i.storageFree  存储剩余空间，单位 GB
+// i.memoryTotal  内存总量，单位 GB
+// i.memoryFree   内存剩余，单位 GB
+```
+### 要注意
+- 数据不会自己刷新。想让电量一直是最新的，用 `setInterval` 每隔一会儿再读一次（比如 30 秒）。
+- 组件不在桌面显示时，定时器不会跑；回到桌面后会马上再读一次最新的。
+- 读不到的数字项是 -1，文字项是空字符串。电量先看 `b.available`，是 false 就显示「--」。
+- 组件库、编辑页的预览里读到的也是手机当前的真实数据。
+- 这些数据只能读，不能改。
+- `device` 只给这几项，不能读通讯录、相册、位置、联网这类内容。
+### 例子：电量卡（2×2）
+```html
+<div class="bat">
+  <div class="title">电量</div>
+  <div class="big"><span id="lv">--</span><span class="unit">%</span></div>
+  <div class="bar"><div class="fill" id="fill"></div></div>
+  <div class="sub" id="sub">--</div>
+</div>
+```
+```css
+.bat {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 20px;
+  background: light-dark(#f0fff4, #22322a);
+}
+.title { font-size: 11px; opacity: .6; letter-spacing: 1px; }
+.big { font-size: 36px; font-weight: 800; }
+.unit { font-size: 14px; font-weight: 600; }
+.bar { height: 8px; border-radius: 4px; overflow: hidden; background: light-dark(#00000014, #ffffff1f); }
+.fill { height: 100%; width: 0%; border-radius: 4px; background: #34c759; transition: width .4s; }
+.sub { font-size: 10px; opacity: .6; }
+```
+```js
+var lv = document.getElementById('lv');
+var fill = document.getElementById('fill');
+var sub = document.getElementById('sub');
+function render() {
+  var b = device.getBattery();
+  if (!b.available) {
+    lv.textContent = '--';
+    fill.style.width = '0%';
+    sub.textContent = '读不到电量';
+    return;
+  }
+  lv.textContent = b.level;
+  fill.style.width = b.level + '%';
+  fill.style.background = b.charging ? '#34c759' : (b.level <= 20 ? '#ff3b30' : '#0a84ff');
+  sub.textContent = (b.full ? '已充满' : b.charging ? '充电中' : '使用中') + ' · ' + b.temperature + '℃';
+}
+render();
+setInterval(render, 30000);
+```
+
+## 10. 组件库
 - 「内置组件」：日期、语录、单词、周历、相片，有预览，点「添加」放到桌面。
 - 「我的组件」：点「添加」放到桌面；点「更多」可以编辑组件、重命名、复制组件、导出组件、删除组件。
 - 预览是组件真实运行的样子，用的是默认内容，没有图片，不能点。
 - 在组件库里删掉一个组件后，已经放在桌面上的会显示「组件已被删除」，需要你自己把它从桌面移走。
 
-## 10. 导出与导入
+## 11. 导出与导入
 ### 导出
 组件库里找到组件，点「更多」，选「导出组件」，再选「保存为文件」或「复制到剪贴板」。文件名是「组件名.island-widget.txt」。
 - 包含：名称、尺寸、网页结构、样式、脚本、可填内容（含默认内容）、图片名称。
@@ -304,8 +393,8 @@ ISLAND-WIDGET-V1
 - `cols` 是 1 到 4，`rows` 是 1 到 6。
 - `fields` 和 `images` 没有就写空的 `[]`。
 
-## 11. 限制与常见错误
-- 组件不能联网，`fetch` 会报错。也不能读岛屿机里的其他数据、不能跳转页面、不能弹出新窗口。
+## 12. 限制与常见错误
+- 组件不能联网，`fetch` 会报错。不能读岛屿机里的其他数据、不能跳转页面、不能弹出新窗口。手机数据只有第 9 章的 `device` 这几项。
 - 浏览器里的 `IndexedDB`、`cookie` 没有，要存东西请用 `widget` 存档。
 - 超出外框的内容会被裁掉。
 - 网页结构、样式、脚本每一栏最多 20 万字。画布最大 4000×4000 像素。
@@ -319,9 +408,10 @@ ISLAND-WIDGET-V1
 - 用 `console.log` 看结果：看不到，改用 `widget.toast`。
 - `:active` 没有反应：给元素加一行 `onclick`。
 - 读 `widget.isDark` 想拿最新的日夜间：请用 `widget.onThemeChange`。
+- 电量显示一直不变：`device.getBattery()` 只读一次，要放进 `setInterval` 里反复读。
 
-## 12. 常用例子
-### 12.1 头像卡（2×2）
+## 13. 常用例子
+### 13.1 头像卡（2×2）
 可填内容：`name`（默认 Doris）、`sub`（默认 2025#1104）。可换的图片：`img1`。
 ```html
 <div class="card">
@@ -352,7 +442,7 @@ ISLAND-WIDGET-V1
 .name { font-size: 14px; font-weight: 700; }
 .sub { font-size: 10px; letter-spacing: 1px; opacity: .5; }
 ```
-### 12.2 倒数日（4×2）
+### 13.2 倒数日（4×2）
 可填内容：`title`（默认 距离见面）、`target`（默认 2026-12-31）。
 ```html
 <div class="cd">
@@ -391,7 +481,7 @@ function render() {
 render();
 setInterval(render, 60000);
 ```
-### 12.3 许愿瓶（2×2）
+### 13.3 许愿瓶（2×2）
 ```html
 <div class="bottle" id="bottle">
   <div class="emoji">🍾</div>
@@ -433,7 +523,7 @@ document.getElementById('bottle').onclick = function () {
   });
 };
 ```
-### 12.4 打卡计数器（2×2，带存档）
+### 13.4 打卡计数器（2×2，带存档）
 ```html
 <div class="counter" id="c">
   <div class="num" id="n">0</div>
@@ -469,68 +559,9 @@ widget.onReady(async function () {
   };
 });
 ```
-### 12.5 桌宠（2×2，离开时也会饿）
-```html
-<div class="pet">
-  <div class="emoji" id="emoji">🐱</div>
-  <div class="row">饥饿 <span id="h">100</span></div>
-  <button id="feed">喂食</button>
-</div>
-```
-```css
-.pet {
-  width: 100%;
-  height: 100%;
-  box-sizing: border-box;
-  padding: 10px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  border-radius: 20px;
-  background: light-dark(#fff8e6, #3a3426);
-}
-.emoji { font-size: 40px; }
-.row { font-size: 12px; }
-```
-```js
-var hunger = 100;
-var last = Date.now();
-var emoji = document.getElementById('emoji');
-var bar = document.getElementById('h');
-function render() {
-  bar.textContent = hunger;
-  emoji.textContent = hunger > 50 ? '🐱' : hunger > 20 ? '😿' : '😾';
-}
-function save() {
-  widget.setState('hunger', hunger);
-  widget.setState('last', last);
-}
-function tick() {
-  var mins = Math.floor((Date.now() - last) / 60000);
-  if (mins > 0) {
-    hunger = Math.max(0, hunger - mins);
-    last = last + mins * 60000;
-    save();
-  }
-  render();
-}
-widget.onReady(async function () {
-  var s = await widget.getAllState();
-  hunger = s.hunger ?? 100;
-  last = s.last ?? Date.now();
-  tick();
-  setInterval(tick, 10000);
-});
-document.getElementById('feed').onclick = function () {
-  hunger = Math.min(100, hunger + 20);
-  last = Date.now();
-  save();
-  render();
-};
-```
-### 12.6 经期记录（4×2，用户填内容）
+### 13.5 电量卡
+完整的例子在第 9 章最后，可以直接复制使用。
+### 13.6 经期记录（4×2，用户填内容）
 可填内容：`lastPeriodStart`（上次日期，默认 2026-11-01）、`cycleDays`（周期天数，默认 28）、`themeColor`（主题色，默认 #d34d74）。
 ```html
 <div class="period" id="root" data-last="{{lastPeriodStart}}" data-cycle="{{cycleDays}}" style="--accent: {{themeColor}}">
@@ -575,7 +606,7 @@ if (isNaN(last)) {
     : '预计 ' + new Date(next).toLocaleDateString() + ' · 周期 ' + cycle + ' 天';
 }
 ```
-### 12.7 多图相册（4×4）
+### 13.7 多图相册（4×4）
 可换的图片：`cover`、`img1`、`img2`、`img3`、`img4`。
 ```html
 <div class="album">
@@ -615,8 +646,8 @@ if (isNaN(last)) {
 }
 ```
 
-## 13. 让 AI 帮你写
-点页面右上角「复制全文」，把整份教程发给 AI，再说你想要什么组件，AI 就能照着写。也可以直接发下面这段：
+## 14. 让 AI 帮你写
+点教程页右上角「复制」，把整份教程发给 AI，再说你想要什么组件，AI 就能照着写。也可以点「导出」把教程存成文件，再发给 AI。也可以直接发下面这段：
 ```
 请帮我写一个「岛屿机」桌面组件，尺寸是 2×2。
 要求：
@@ -626,16 +657,19 @@ if (isNaN(last)) {
 4. {{ }} 在脚本里不会被替换。脚本要读用户填的内容，请先放进元素的 data- 属性，再用 dataset 读。
 5. 需要保存的数据用 widget.setState 和 widget.getState，读取放进 widget.onReady 里。
 6. 日间和夜间都要好看，颜色用 light-dark(日间值, 夜间值)。
+7. 需要读手机电量用 device.getBattery()，读手机型号、剩余空间用 device.getInfo()，它们直接返回对象，要显示最新的值就放进 setInterval 里反复读。
 我想要的组件是：（在这里写）
 ```
-想让 AI 直接给你一份能导入的内容，就再加一句「请按第 10 章的导入格式输出」，把它复制下来，在组件库点「导入」，选「从剪贴板导入」。
+想让 AI 直接给你一份能导入的内容，就再加一句「请按第 11 章的导入格式输出」，把它复制下来，在组件库点「导入」，选「从剪贴板导入」。
+教程页顶部有搜索框，输入关键字就能列出相关的段落，点一条直接跳到那里。
 
-## 14. 速查
+## 15. 速查
 - 只做装饰：写网页结构和样式。
 - 要会动、会点：再加脚本。
 - 要画图：用 `canvas`。
 - 要换图：用图片名称和 `{{名称}}`。
 - 要让用户填资料：用可填内容和 `{{名称}}`。
 - 要记住东西：用 `widget.setState` 和 `widget.getState`。
+- 要读手机电量、型号、剩余空间：用 `device.getBattery()` 和 `device.getInfo()`。
 - 日间夜间两套颜色：用 `light-dark()`。
 - 要分享：导出，别人导入。

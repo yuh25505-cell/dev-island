@@ -73,7 +73,7 @@ import kotlinx.coroutines.runBlocking
 import java.time.LocalDate
 
 @Composable
-fun HomePager(modifier: Modifier = Modifier) {
+fun HomePager(modifier: Modifier = Modifier, onOpenApp: (String) -> Unit = {}) {
     val colors = IslandTheme.colors
     val context = LocalContext.current.applicationContext
     val store = remember { HomeWidgetTextStore(context) }
@@ -294,10 +294,18 @@ fun HomePager(modifier: Modifier = Modifier) {
                         HomeItemLabel(layout.folderName(number))
                     }
                 } else if (inDock) {
-                    HomeAppIcon(name = item.iconName, size = iconSize)
+                    HomeAppIcon(
+                        name = item.iconName,
+                        size = iconSize,
+                        onClick = { if (!editing) onOpenApp(item.iconName) },
+                    )
                 } else {
                     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        HomeAppIcon(name = item.iconName, size = iconSize)
+                        HomeAppIcon(
+                            name = item.iconName,
+                            size = iconSize,
+                            onClick = { if (!editing) onOpenApp(item.iconName) },
+                        )
                         HomeItemLabel(item.label)
                     }
                 }

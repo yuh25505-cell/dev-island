@@ -176,7 +176,7 @@ fun HomePager(modifier: Modifier = Modifier) {
             .pointerInput(Unit) {
                 detectDragGesturesAfterLongPress(
                     onDragStart = { offset ->
-                        if (!editorVisible && openFolder == null) {
+                        if (!editorVisible && openFolder == null && !widgetMenu) {
                             editing = true
                             val hit = geo.hit(layout, pagerState.currentPage, offset.x, offset.y)
                             if (hit != null && !pagerState.isScrollInProgress) {
@@ -292,7 +292,7 @@ fun HomePager(modifier: Modifier = Modifier) {
                 HorizontalPager(
                     state = pagerState,
                     modifier = Modifier.fillMaxSize(),
-                    userScrollEnabled = !editorVisible && dragId == null && openFolder == null,
+                    userScrollEnabled = !editorVisible && dragId == null && openFolder == null && !widgetMenu,
                 ) { page ->
                     HomePage(
                         page = page,
@@ -431,23 +431,6 @@ fun HomePager(modifier: Modifier = Modifier) {
             ),
             cancelText = "取消",
             onDismiss = { pageMenu = false },
-        )
-
-        IosActionSheet(
-            visible = widgetMenu,
-            actions = HomeWidgetKind.values().map { kind ->
-                SheetAction(title = HomeCatalog.items[HomeCatalog.widgetBaseId(kind)]?.label ?: "") {
-                    widgetMenu = false
-                    val placedId = layout.addWidgetKind(kind, pagerState.currentPage)
-                    if (placedId != null) {
-                        saveLayout()
-                        val placed = layout.find(placedId)?.page ?: -1
-                        if (placed >= 0) scrollTo = placed
-                    }
-                }
-            },
-            cancelText = "取消",
-            onDismiss = { widgetMenu = false },
         )
 
         IosActionSheet(
@@ -639,6 +622,21 @@ fun HomePager(modifier: Modifier = Modifier) {
             trigger = styleTarget,
             store = store,
             onConsumed = { styleTarget = null },
+        )
+
+        HomeWidgetLibrary(
+            visible = widgetMenu,
+            store = store,
+            onAddBuiltin = { kind ->
+                widgetMenu = false
+                val placedId = layout.addWidgetKind(kind, pagerState.currentPage)
+                if (placedId != null) {
+                    saveLayout()
+                    val placed = layout.find(placedId)?.page ?: -1
+                    if (placed >= 0) scrollTo = placed
+                }
+            },
+            onDismiss = { widgetMenu = false },
         )
     }
 }

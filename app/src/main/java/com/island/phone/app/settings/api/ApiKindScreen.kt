@@ -25,6 +25,8 @@ import com.island.phone.data.settings.ApiKind
 import com.island.phone.data.settings.ApiKindConfig
 import com.island.phone.data.settings.ApiPreset
 import com.island.phone.data.settings.ApiStore
+import com.island.phone.data.settings.OfficialApis
+import com.island.phone.data.settings.endpoint
 import com.island.phone.net.ApiConfig
 import com.island.phone.net.ApiErrorKind
 import com.island.phone.net.ApiException
@@ -62,6 +64,7 @@ fun ApiKindScreen(
     val linked = presets.firstOrNull { it.id == cfg.presetId }
 
     var presetSheet by remember { mutableStateOf(false) }
+    var officialSheet by remember { mutableStateOf(false) }
     var formatSheet by remember { mutableStateOf(false) }
     var clearSheet by remember { mutableStateOf(false) }
     var field by remember { mutableStateOf(KindField.URL) }
@@ -105,7 +108,11 @@ fun ApiKindScreen(
                     temperature = cfg.temperature,
                 )
                 val error = try {
-                    if (kind.chatLike) ChatClient().testConnection(config) else ApiProbe.probe(config)
+                    if (kind.chatLike) {
+                        ChatClient().testConnection(config)
+                    } else {
+                        ApiProbe.probe(config, kind.endpoint)
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -150,8 +157,12 @@ fun ApiKindScreen(
                 SettingsRow(
                     title = "预设方案",
                     value = if (linked != null) shortText(presetTitle(linked), 12) else "自定义",
-                    divider = false,
                     onClick = { presetSheet = true },
+                )
+                SettingsRow(
+                    title = "官方接口",
+                    divider = false,
+                    onClick = { officialSheet = true },
                 )
             }
             SettingsGap()
@@ -266,6 +277,23 @@ fun ApiKindScreen(
             },
             cancelText = "取消",
             onDismiss = { presetSheet = false },
+        )
+
+        IosActionSheet(
+            visible = officialSheet,
+            actions = OfficialApis.forKind(kind).map { o ->
+                SheetAction(
+                    title = o.name,
+                    selected = cfg.format == o.format &&
+                        cfg.baseUrl.trim().trimEnd('/') == o.baseUrl,
+                ) {
+                    officialSheet = false
+                    save(cfg.copy(format = o.format, baseUrl = o.baseUrl, presetId = null))
+                    toast("已填入${o.name}")
+                }
+            },
+            cancelText = "取消",
+            onDismiss = { officialSheet = false },
         )
 
         IosActionSheet(

@@ -54,12 +54,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.island.phone.app.appearance.LocalAppearance
 import com.island.phone.app.home.widget.custom.CwInstances
 import com.island.phone.app.home.widget.custom.CwLibrary
 import com.island.phone.app.home.widget.weekDateText
 import com.island.phone.app.home.widget.weekDayText
 import com.island.phone.core.theme.IslandTheme
 import com.island.phone.data.files.HomeWidgetImages
+import com.island.phone.data.settings.AppearanceStore
 import com.island.phone.data.settings.HomeLayoutStore
 import com.island.phone.data.settings.HomeWidgetTextStore
 import com.island.phone.ui.dialog.IosActionSheet
@@ -78,6 +80,8 @@ fun HomePager(modifier: Modifier = Modifier, onOpenApp: (String) -> Unit = {}) {
     val context = LocalContext.current.applicationContext
     val store = remember { HomeWidgetTextStore(context) }
     val layoutStore = remember { HomeLayoutStore(context) }
+    val appearanceStore = remember { AppearanceStore(context) }
+    val customIcons = LocalAppearance.current.icons
     val scope = rememberCoroutineScope()
     var dateLines by remember { mutableStateOf(HomeWidgetTextStore.DefaultDateLines) }
     var quoteLines by remember { mutableStateOf(HomeWidgetTextStore.DefaultQuoteLines) }
@@ -479,13 +483,24 @@ fun HomePager(modifier: Modifier = Modifier, onOpenApp: (String) -> Unit = {}) {
                 SheetAction(title = "恢复默认桌面", destructive = true) {
                     resetMenu = false
                     val copies = layout.resetToDefault()
+                    val iconPaths = customIcons.values.toList()
                     openFolder = null
                     dragId = null
                     edgeDir = 0
                     saveLayout()
                     scrollTo = 0
                     scope.launch {
+                        // 桌面上多放的组件：连内容一起清掉
                         copies.forEach { clearWidgetCopyData(context, store, it.first, it.second) }
+                        // 自带的组件：文字、图片、样式都回到刚装好的样子
+                        HomeWidgetKind.values()
+                            .filter { it != HomeWidgetKind.CUSTOM }
+                            .forEach { clearWidgetCopyData(context, store, it, 0) }
+                        // 换过的图标：全部换回默认图标
+                        if (iconPaths.isNotEmpty()) {
+                            HomeWidgetImages.commit(context, emptyList(), iconPaths)
+                        }
+                        appearanceStore.clearIcons()
                     }
                 },
             ),

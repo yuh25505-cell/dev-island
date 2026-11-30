@@ -3,9 +3,7 @@ package com.island.phone.app.settings.prompt
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,7 +12,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import com.island.phone.ai.prompt.DEFAULT_PRESET_ID
 import com.island.phone.ai.prompt.PromptDefaults
 import com.island.phone.app.settings.SettingsActionRow
@@ -35,9 +32,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
+// 预设 App 的首页，从主屏幕的「预设」图标进入
 @Composable
 fun PromptPresetsScreen(
-    onBack: () -> Unit,
     onOpenEdit: (String) -> Unit,
 ) {
     val context = LocalContext.current.applicationContext
@@ -76,8 +73,7 @@ fun PromptPresetsScreen(
     val currentId = pickKind?.let { selection[it] } ?: DEFAULT_PRESET_ID
 
     Box(Modifier.fillMaxSize()) {
-        SettingsPage(title = "预设", largeTitle = false, backText = "设置", onBack = onBack) {
-            Spacer(Modifier.height(20.dp))
+        SettingsPage(title = "预设", largeTitle = true) {
             SettingsGroup {
                 kinds.forEachIndexed { index, kind ->
                     val chosen = presets.firstOrNull { it.id == selection[kind] }

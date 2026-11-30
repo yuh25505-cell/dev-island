@@ -61,6 +61,7 @@ fun IslandApp(mode: ThemeMode, onModeChange: (ThemeMode) -> Unit) {
                             when (iconName) {
                                 "Setup" -> navigator.push(Route.Settings)
                                 "Style" -> navigator.push(Route.Appearance)
+                                "Preset" -> navigator.push(Route.PromptPresets)
                             }
                         },
                     )
@@ -70,7 +71,6 @@ fun IslandApp(mode: ThemeMode, onModeChange: (ThemeMode) -> Unit) {
                     onModeChange = onModeChange,
                     onOpenAccount = { navigator.push(Route.Account) },
                     onOpenPresets = { navigator.push(Route.ApiPresets) },
-                    onOpenPrompts = { navigator.push(Route.PromptPresets) },
                     onOpenKind = { key -> navigator.push(Route.ApiKindPage(key)) },
                     onOpenNotify = { navigator.push(Route.SystemNotify) },
                     onOpenBackground = { navigator.push(Route.SystemBackground) },
@@ -117,7 +117,6 @@ fun IslandApp(mode: ThemeMode, onModeChange: (ThemeMode) -> Unit) {
                     onBack = { navigator.pop() },
                 )
                 Route.PromptPresets -> PromptPresetsScreen(
-                    onBack = { navigator.pop() },
                     onOpenEdit = { id -> navigator.push(Route.PromptPresetEdit(id)) },
                 )
                 is Route.PromptPresetEdit -> PromptPresetEditScreen(

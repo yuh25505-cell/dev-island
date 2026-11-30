@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import com.island.phone.app.appearance.LocalAppearance
 import kotlinx.coroutines.delay
 
 private fun cwHex(c: Color): String = "#" + String.format("%06X", c.toArgb() and 0xFFFFFF)
@@ -68,6 +69,9 @@ internal fun CustomWidgetView(
 ) {
     val density = LocalDensity.current.density
     CwDevice.attach(LocalContext.current)
+    // 全局字体或表情字体一换，组件马上整个重新排版重新画，不用滑动桌面
+    val appearance = LocalAppearance.current
+    val fontKey = "${appearance.fontPath}|${appearance.emojiFontPath}"
     val curSave by rememberUpdatedState(onSave)
     val curToast by rememberUpdatedState(onToast)
     val curErrors by rememberUpdatedState(onErrors)
@@ -88,7 +92,7 @@ internal fun CustomWidgetView(
         val wDp = if (constraints.hasBoundedWidth) maxWidth.value else 200f
         val hDp = if (constraints.hasBoundedHeight) maxHeight.value else 200f
 
-        val ui: CwUi? = remember(html, css, images, fields, reloadKey, reloadTick, wDp, hDp, density) {
+        val ui: CwUi? = remember(html, css, images, fields, reloadKey, reloadTick, wDp, hDp, density, fontKey) {
             try {
                 val hub = CwCanvasHub(density)
                 val cfg = CwConfig(html, css, images, fields, saved[0], wDp, hDp, dark, cwHex(textColor))

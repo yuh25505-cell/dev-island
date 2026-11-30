@@ -44,6 +44,7 @@ import com.island.phone.core.theme.IslandTheme
 import com.island.phone.data.files.HomeWidgetImages
 import com.island.phone.data.settings.AppearanceStore
 import com.island.phone.ui.dialog.IosActionSheet
+import com.island.phone.ui.dialog.IosColorDialog
 import com.island.phone.ui.dialog.IosToast
 import com.island.phone.ui.dialog.SheetAction
 import com.island.phone.ui.image.SourceImage
@@ -60,6 +61,7 @@ fun LockWallpaperScreen(onBack: () -> Unit) {
     val look = rememberLockLook(wallpaper)
     var resetSheet by remember { mutableStateOf(false) }
     var toneKey by remember { mutableStateOf<String?>(null) }
+    var colorKey by remember { mutableStateOf<String?>(null) }
     var toastOn by remember { mutableStateOf(false) }
     var toastText by remember { mutableStateOf("") }
 
@@ -89,6 +91,9 @@ fun LockWallpaperScreen(onBack: () -> Unit) {
     val backdrop = Brush.verticalGradient(
         listOf(lerp(colors.background, colors.accent, 0.22f), colors.background),
     )
+
+    fun hasCustom(key: String): Boolean =
+        ap.lockColors.containsKey(LockTone.colorKey(key, false)) || ap.lockColors.containsKey(LockTone.colorKey(key, true))
 
     Box(Modifier.fillMaxSize()) {
         SettingsPage(title = "锁屏壁纸", largeTitle = false, backText = "外观", onBack = onBack) {
@@ -159,7 +164,7 @@ fun LockWallpaperScreen(onBack: () -> Unit) {
                 LockTone.keys.forEachIndexed { index, key ->
                     AppearanceRow(
                         title = LockTone.title(key),
-                        value = LockTone.valueName(ap.lockTones[key] ?: LockTone.AUTO),
+                        value = if (hasCustom(key)) "自定义" else LockTone.valueName(ap.lockTones[key] ?: LockTone.AUTO),
                         divider = index < LockTone.keys.lastIndex,
                         onClick = { toneKey = key },
                     )
@@ -169,20 +174,45 @@ fun LockWallpaperScreen(onBack: () -> Unit) {
 
         val pickedKey = toneKey
         val currentTone = if (pickedKey == null) LockTone.AUTO else ap.lockTones[pickedKey] ?: LockTone.AUTO
+        val pickedCustom = pickedKey != null && hasCustom(pickedKey)
         IosActionSheet(
             visible = pickedKey != null,
             actions = if (pickedKey == null) {
                 emptyList()
             } else {
-                listOf(LockTone.AUTO, LockTone.LIGHT, LockTone.DARK).map { tone ->
-                    SheetAction(title = LockTone.valueName(tone), selected = currentTone == tone) {
+                listOf(
+                    SheetAction(title = "自定义颜色", selected = pickedCustom) {
                         toneKey = null
-                        scope.launch { store.setLockTone(pickedKey, tone) }
+                        colorKey = pickedKey
+                    },
+                ) + listOf(LockTone.AUTO, LockTone.LIGHT, LockTone.DARK).map { tone ->
+                    SheetAction(title = LockTone.valueName(tone), selected = !pickedCustom && currentTone == tone) {
+                        toneKey = null
+                        scope.launch {
+                            store.setLockTone(pickedKey, tone)
+                            store.setLockColors(pickedKey, null, null)
+                        }
                     }
                 }
             },
             cancelText = "取消",
             onDismiss = { toneKey = null },
+        )
+
+        val colorPicked = colorKey
+        IosColorDialog(
+            visible = colorPicked != null,
+            title = LockTone.title(colorPicked ?: LockTone.TIME),
+            lightColor = colorPicked?.let { ap.lockColors[LockTone.colorKey(it, false)] },
+            darkColor = colorPicked?.let { ap.lockColors[LockTone.colorKey(it, true)] },
+            startDark = colors.isDark,
+            onSave = { light, dark ->
+                colorKey = null
+                if (colorPicked != null) {
+                    scope.launch { store.setLockColors(colorPicked, light, dark) }
+                }
+            },
+            onDismiss = { colorKey = null },
         )
 
         IosActionSheet(

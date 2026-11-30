@@ -27,10 +27,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -121,7 +123,7 @@ internal fun LockQuickButtons(look: LockLook, modifier: Modifier = Modifier) {
     }
 }
 
-// 一个圆形按钮的样子（锁屏和外观里的预览共用），图标占圆的一半左右
+// 一个圆形按钮的样子（锁屏和外观里的预览共用）。手电筒高度约占圆的 56%，相机宽度约占圆的 51%，和苹果手机的比例一致
 @Composable
 internal fun LockGlyphCircle(
     glyph: LockGlyph,
@@ -130,6 +132,7 @@ internal fun LockGlyphCircle(
     size: Dp,
     modifier: Modifier = Modifier,
 ) {
+    val box = if (glyph == LockGlyph.TORCH) size * 0.56f else size * 0.51f
     Box(
         modifier
             .size(size)
@@ -139,7 +142,7 @@ internal fun LockGlyphCircle(
     ) {
         Canvas(
             Modifier
-                .size(size * 0.5f)
+                .size(box)
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
         ) {
             if (glyph == LockGlyph.TORCH) drawTorch(ink) else drawCamera(ink)
@@ -147,52 +150,70 @@ internal fun LockGlyphCircle(
     }
 }
 
-// 以 24 格为标准画：宽的圆角头、稍窄的机身、机身上挂一个开关槽
+// 以 24 格为标准画：上面一个宽的灯头，中间留一条细缝，下面是窄一点的长机身，机身上挖一个开关槽，槽里有个小滑块
 private fun DrawScope.drawTorch(color: Color) {
     val u = size.width / 24f
-    drawRoundRect(
-        color = color,
-        topLeft = Offset(5.2f * u, 0.5f * u),
-        size = Size(13.6f * u, 6.4f * u),
-        cornerRadius = CornerRadius(2.2f * u),
-    )
-    drawRoundRect(
-        color = color,
-        topLeft = Offset(7.4f * u, 5.4f * u),
-        size = Size(9.2f * u, 18f * u),
-        cornerRadius = CornerRadius(2.8f * u),
-    )
+    val head = Path().apply {
+        addRoundRect(
+            RoundRect(
+                left = 7.2f * u,
+                top = 0.5f * u,
+                right = 16.8f * u,
+                bottom = 5.3f * u,
+                topLeftCornerRadius = CornerRadius(2f * u),
+                topRightCornerRadius = CornerRadius(2f * u),
+                bottomRightCornerRadius = CornerRadius(1f * u),
+                bottomLeftCornerRadius = CornerRadius(1f * u),
+            ),
+        )
+    }
+    drawPath(head, color)
+    val body = Path().apply {
+        addRoundRect(
+            RoundRect(
+                left = 8.3f * u,
+                top = 6.4f * u,
+                right = 15.7f * u,
+                bottom = 23.5f * u,
+                topLeftCornerRadius = CornerRadius(1f * u),
+                topRightCornerRadius = CornerRadius(1f * u),
+                bottomRightCornerRadius = CornerRadius(3f * u),
+                bottomLeftCornerRadius = CornerRadius(3f * u),
+            ),
+        )
+    }
+    drawPath(body, color)
     drawRoundRect(
         color = Color.Black,
-        topLeft = Offset(10.6f * u, 9.8f * u),
-        size = Size(2.8f * u, 6f * u),
-        cornerRadius = CornerRadius(1.4f * u),
+        topLeft = Offset(10.95f * u, 11f * u),
+        size = Size(2.1f * u, 5.2f * u),
+        cornerRadius = CornerRadius(1.05f * u),
         blendMode = BlendMode.Clear,
     )
     drawRoundRect(
         color = color,
-        topLeft = Offset(11.4f * u, 10.8f * u),
-        size = Size(1.2f * u, 2.4f * u),
-        cornerRadius = CornerRadius(0.6f * u),
+        topLeft = Offset(11.5f * u, 12f * u),
+        size = Size(1f * u, 1.8f * u),
+        cornerRadius = CornerRadius(0.5f * u),
     )
 }
 
-// 相机：圆角机身、顶上一块凸起、镜头一圈空隙加中间圆心、右上角一个小点
+// 相机：圆角机身、顶上偏左一块凸起、镜头一圈细空隙加中间圆心、右上角一个小点
 private fun DrawScope.drawCamera(color: Color) {
     val u = size.width / 24f
     drawRoundRect(
         color = color,
-        topLeft = Offset(0f, 4.6f * u),
-        size = Size(24f * u, 17.4f * u),
+        topLeft = Offset(0f, 5.4f * u),
+        size = Size(24f * u, 16f * u),
         cornerRadius = CornerRadius(4.2f * u),
     )
     drawRoundRect(
         color = color,
-        topLeft = Offset(6.6f * u, 1.8f * u),
-        size = Size(7.6f * u, 4.4f * u),
+        topLeft = Offset(5.4f * u, 2.6f * u),
+        size = Size(6.8f * u, 4f * u),
         cornerRadius = CornerRadius(1.6f * u),
     )
-    drawCircle(color = Color.Black, radius = 5.6f * u, center = Offset(12f * u, 13.4f * u), blendMode = BlendMode.Clear)
-    drawCircle(color = color, radius = 3.3f * u, center = Offset(12f * u, 13.4f * u))
-    drawCircle(color = Color.Black, radius = 1.15f * u, center = Offset(19.4f * u, 8.6f * u), blendMode = BlendMode.Clear)
+    drawCircle(color = Color.Black, radius = 4.3f * u, center = Offset(12f * u, 13.4f * u), blendMode = BlendMode.Clear)
+    drawCircle(color = color, radius = 2.7f * u, center = Offset(12f * u, 13.4f * u))
+    drawCircle(color = Color.Black, radius = 1f * u, center = Offset(19.6f * u, 8.2f * u), blendMode = BlendMode.Clear)
 }

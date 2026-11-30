@@ -20,16 +20,19 @@ data class AppearanceState(
     val fontId: String = "",
     val emojiFontId: String = "",
     val fontScale: Float = 1f,
+    // 锁屏各部分自定义的颜色，名字是「部分_light」或「部分_dark」，值是带透明度的颜色数字
+    val lockColors: Map<String, Int> = emptyMap(),
 ) {
     val fontPath: String get() = fonts.firstOrNull { it.id == fontId }?.path.orEmpty()
     val emojiFontPath: String get() = emojiFonts.firstOrNull { it.id == emojiFontId }?.path.orEmpty()
 }
 
-// 外观设置：桌面壁纸、锁屏壁纸、锁屏各部分的深浅、桌面图标、字体、表情字体、字体大小。存在 settings 同一个文件里，跟着备份和清空数据走
+// 外观设置：桌面壁纸、锁屏壁纸、锁屏各部分的深浅和自定义颜色、桌面图标、字体、表情字体、字体大小。存在 settings 同一个文件里，跟着备份和清空数据走
 class AppearanceStore(private val context: Context) {
     private val wallpaperKey = stringPreferencesKey("appearance_wallpaper")
     private val lockWallpaperKey = stringPreferencesKey("appearance_lock_wallpaper")
     private val lockTonesKey = stringPreferencesKey("appearance_lock_tones")
+    private val lockColorsKey = stringPreferencesKey("appearance_lock_colors")
     private val iconsKey = stringPreferencesKey("appearance_icons")
     private val fontsKey = stringPreferencesKey("appearance_fonts")
     private val emojiFontsKey = stringPreferencesKey("appearance_emoji_fonts")
@@ -48,6 +51,7 @@ class AppearanceStore(private val context: Context) {
             fontId = p[fontIdKey].orEmpty(),
             emojiFontId = p[emojiFontIdKey].orEmpty(),
             fontScale = (p[fontScaleKey] ?: 1f).coerceIn(0.5f, 2f),
+            lockColors = decodeLockColors(p[lockColorsKey]),
         )
     }
 
@@ -69,6 +73,16 @@ class AppearanceStore(private val context: Context) {
             val map = decodeTones(p[lockTonesKey]).toMutableMap()
             if (tone == 0) map.remove(name) else map[name] = tone
             if (map.isEmpty()) p.remove(lockTonesKey) else p[lockTonesKey] = encodeTones(map)
+        }
+    }
+
+    // 锁屏某一部分在浅色时、深色时各自的颜色，传空就是用默认颜色
+    suspend fun setLockColors(name: String, light: Int?, dark: Int?) {
+        context.settingsDataStore.edit { p ->
+            val map = decodeLockColors(p[lockColorsKey]).toMutableMap()
+            if (light == null) map.remove("${name}_light") else map["${name}_light"] = light
+            if (dark == null) map.remove("${name}_dark") else map["${name}_dark"] = dark
+            if (map.isEmpty()) p.remove(lockColorsKey) else p[lockColorsKey] = encodeLockColors(map)
         }
     }
 
@@ -137,6 +151,19 @@ class AppearanceStore(private val context: Context) {
             val pair = part.split(":")
             val tone = pair.getOrNull(1)?.toIntOrNull()
             if (pair.size == 2 && pair[0].isNotBlank() && tone != null && tone in 1..2) result[pair[0]] = tone
+        }
+        return result
+    }
+
+    private fun encodeLockColors(map: Map<String, Int>): String =
+        map.entries.joinToString(";") { "${it.key}:${it.value}" }
+
+    private fun decodeLockColors(raw: String?): Map<String, Int> {
+        val result = LinkedHashMap<String, Int>()
+        raw.orEmpty().split(";").forEach { part ->
+            val pair = part.split(":")
+            val color = pair.getOrNull(1)?.toIntOrNull()
+            if (pair.size == 2 && pair[0].isNotBlank() && color != null) result[pair[0]] = color
         }
         return result
     }

@@ -63,6 +63,14 @@ class AppearanceStore(private val context: Context) {
         context.settingsDataStore.edit { p -> p.remove(iconsKey) }
     }
 
+    // 导入桌面主题：壁纸和图标一次换掉，字体相关的都不动
+    suspend fun setDesktop(wallpaper: String, icons: Map<String, String>) {
+        context.settingsDataStore.edit { p ->
+            if (wallpaper.isBlank()) p.remove(wallpaperKey) else p[wallpaperKey] = wallpaper
+            if (icons.isEmpty()) p.remove(iconsKey) else p[iconsKey] = encodeIcons(icons)
+        }
+    }
+
     suspend fun addFont(emoji: Boolean, entry: FontEntry) {
         val key = listKey(emoji)
         context.settingsDataStore.edit { p ->

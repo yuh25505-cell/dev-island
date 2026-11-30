@@ -240,7 +240,10 @@ function draw() {
 requestAnimationFrame(draw);
 ```
 - `canvas` 的 `width`、`height` 属性是画布的像素大小，样式里的宽高是显示大小。上面的写法是两个一起设成同样的数。
-- 能用的画法：`fillRect` `strokeRect` `clearRect`；路径 `beginPath` `moveTo` `lineTo` `arc` `arcTo` `ellipse` `rect` `roundRect` `quadraticCurveTo` `bezierCurveTo` `closePath`，再 `fill` `stroke` `clip`；文字 `fillText` `strokeText` `measureText`；变换 `translate` `rotate` `scale` `transform` `setTransform` `save` `restore`；渐变 `createLinearGradient` `createRadialGradient`；还有阴影、虚线、`globalAlpha`、`globalCompositeOperation`。
+- 能用的画法：`fillRect` `strokeRect` `clearRect`；路径 `beginPath` `moveTo` `lineTo` `arc` `arcTo` `ellipse` `rect` `roundRect` `quadraticCurveTo` `bezierCurveTo` `closePath`，再 `fill` `stroke` `clip`；文字 `fillText` `strokeText` `measureText`；变换 `translate` `rotate` `scale` `transform` `setTransform` `save` `restore`；渐变 `createLinearGradient` `createRadialGradient` `createConicGradient`；还有阴影、虚线、`globalAlpha`、`globalCompositeOperation`。
+- `roundRect(x, y, 宽, 高, 圆角)` 的圆角可以写一个数，也可以写 `[左上, 右上, 右下, 左下]` 四个数，四个角不一样大也行。
+- 画文字：`ctx.font = 'italic 38px cursive'` 是手写体，`bold 26px sans-serif` 是粗体，`500 36px sans-serif` 是中等粗细。
+- `createConicGradient(起始角度, x, y)` 是绕着一个点转一圈的渐变，做唱片反光、表盘光泽很合适。
 - 画圆用 `arc(x, y, r, 0, Math.PI * 2)`。
 - 圆环进度：`arc` 从 `-Math.PI / 2`（正上方）开始，画到 `-Math.PI / 2 + Math.PI * 2 * 进度`，再把 `lineCap` 设成 `'round'` 就是圆头。
 - 想「挖掉」一块（比如做月牙、做图钉中间的孔）：先画好形状，再把 `globalCompositeOperation` 设成 `'destination-out'`，画要挖掉的形状，最后改回 `'source-over'`。
@@ -515,6 +518,7 @@ ISLAND-WIDGET-V1
 - 天气一直是「加载中」：第一次查需要几秒，要用 `setInterval` 反复读；一直不出来请检查手机有没有网。
 - 脚本里用到的元素，网页结构里要写上对应的 `id`，不然脚本会报错，后面的内容也不会显示。
 - 做了「正方形」组件，但和内置组件对不齐：桌面格子不是正方形，请用第 2 章的写法，取较短的边当边长并贴在左上角。
+- 照着参考图做，结果和图差很多：复杂的造型别用 div 拼、别用 svg，整块用一个 `canvas` 画，见第 16 章。
 
 ## 13. 常用例子
 ### 13.1 拍立得相框（2×2）
@@ -817,6 +821,7 @@ widget.onReady(async function () {
 7. 需要读手机电量用 device.getBattery()，读手机型号、剩余空间用 device.getInfo()，读天气用 device.getWeather()，它们直接返回对象，要显示最新的值就放进 setInterval 里反复读。天气第一次没有数据（available 是 false）时要显示「加载中」。
 8. 脚本里用到的元素，网页结构里都要写上对应的 id。
 9. 如果要做成正方形卡片：桌面格子不是正方形，请用外层 wrap 加 card 的写法，边长取 Math.min(widget.width, widget.height)，贴左上角，圆角取边长的 22%，字号和间距都按边长乘比例来算。
+10. 如果我给了参考图，要求做得一模一样：先按图把每个元素的位置、大小、颜色、圆角、谁盖住谁都列出来，再写代码。整块组件只用一个 canvas 画，设计高度取参考图的高度，K = widget.height / 设计高度，所有尺寸都乘 K，靠右的东西按占总宽的比例放。唱片、波形、指针、图标、缺口形状都用路径画（moveTo、lineTo、arcTo、bezierCurveTo），不要用 svg 和 div 拼。手写字用 italic cursive，四角圆角不同用 roundRect(x, y, 宽, 高, [左上, 右上, 右下, 左下])，反光用 createConicGradient 或径向渐变，阴影用 shadowBlur。按钮用透明 div 盖在 canvas 上，再写 onclick。颜色日间夜间各写一套，用 widget.onThemeChange 切换后重画。
 我想要的组件是：（在这里写）
 ```
 想让 AI 直接给你一份能导入的内容，就再加一句「请按第 11 章的导入格式输出」，把它复制下来，在组件库点「导入」，选「从剪贴板导入」。
@@ -826,6 +831,7 @@ widget.onReady(async function () {
 - 只做装饰：写网页结构和样式。
 - 要会动、会点：再加脚本。
 - 要画图：用 `canvas`。
+- 要照着参考图做得很像：整块用一个 `canvas` 画，见第 16 章。
 - 要换图：用图片名称和 `{{名称}}`。
 - 要让用户填资料：用可填内容和 `{{名称}}`。
 - 要记住东西：用 `widget.setState` 和 `widget.getState`。
@@ -834,3 +840,363 @@ widget.onReady(async function () {
 - 要做和内置组件对齐的正方形：取 `Math.min(widget.width, widget.height)` 当边长，贴左上角，圆角取边长的 22%。
 - 日间夜间两套颜色：用 `light-dark()`。
 - 要分享：导出，别人导入。
+
+## 16. 照着参考图做得很像
+想把一张参考图做得几乎一样，按下面的顺序来。
+### 第一步：先量图
+- 把参考图当成一块画布，定一个「设计高度」（比如 402），所有位置和大小都按这个高度量。
+- 脚本里算 `K = widget.height / 设计高度`，画之前 `ctx.setTransform(K, 0, 0, K, 0, 0)`，后面所有数字都直接写设计稿上量到的数。
+- 每个元素记下：左边位置、中心高度、大小、颜色、圆角、谁盖住谁。
+- 宽度方向靠右的东西（按钮、右边的图标），用「占总宽的比例」来放，不同机型也对得上。
+- 先写一个 `pal()`，把日间和夜间两套颜色集中放在一起。
+### 第二步：什么东西用什么画
+- 唱片、波形、指针、播放图标、带缺口的底板、阴影、反光：整块只用一个 `canvas`，用路径、渐变、阴影画。
+- 文字也画在 `canvas` 里：手写体 `italic 38px cursive`，粗体 `bold 26px sans-serif`，中等 `500 36px sans-serif`。
+- 不要用 `svg`（不显示）、`::before`（不生效）、`filter`、`backdrop-filter`，也不要用很多 div 去拼复杂形状。
+- 只有按钮的点击用网页结构：在 `canvas` 上盖几个透明 div，`position:absolute`，位置按 `K` 算出来，再写 `onclick`。
+### 第三步：常用画法对照
+- 带缺口的底板：用 `moveTo`、`arcTo`、`bezierCurveTo`、`lineTo` 连成一圈，`closePath` 后 `fill`；边缘的高光线，用同样的路径只描上沿 `stroke`。
+- 四个角不一样大：`roundRect(x, y, 宽, 高, [左上, 右上, 右下, 左下])`。
+- 整个卡片的圆角：先 `roundRect` 再 `clip`，之后画的东西都会被裁成圆角。
+- 唱片反光：`createConicGradient(起始角度, x, y)`，加几个半透明白色色标；要转起来就每帧改起始角度。
+- 唱片纹路：每隔几像素画一圈很淡的 `arc`。
+- 图标三角形：`lineTo` 连三点，`lineJoin = 'round'`，再用同色 `stroke` 描一遍，角就是圆的。
+- 阴影：`shadowColor`、`shadowBlur`、`shadowOffsetY`，画完那一笔就 `restore`。
+- 渐变条：`createLinearGradient` 的坐标要和条所在的位置对上。
+- 圆头竖条（波形）：`roundRect(x, 底边 - 高, 宽, 高, 宽 / 2)`。
+### 第四步：做完自查
+- 对照参考图看：位置、大小比例、颜色、层次。
+- 日间、夜间各看一眼。
+- 脚本里用到的元素，网页结构里都有 `id`。
+### 例子：网易云音乐播放器（4×2）
+可填内容：`title`（歌名，默认 When I Was Your Man）、`artist`（歌手，默认 Bruno Mars）、`line1`（手写第一行，默认 Thoughts）、`line2`（手写第二行，默认 in the Winter）。点中间的圆按钮开始或暂停，唱片反光会转，波形会跳。
+```html
+<div class="root" id="root" data-title="{{title}}" data-artist="{{artist}}" data-line1="{{line1}}" data-line2="{{line2}}">
+  <canvas id="cv"></canvas>
+  <div class="hit" id="prev"></div>
+  <div class="hit" id="play"></div>
+  <div class="hit" id="next"></div>
+</div>
+```
+```css
+* { margin: 0; padding: 0; box-sizing: border-box; }
+.root { position: relative; width: 100%; height: 100%; overflow: hidden; }
+canvas { display: block; }
+.hit { position: absolute; border-radius: 50%; }
+.hit:active { background: rgba(128, 128, 128, 0.25); }
+```
+```js
+var c = document.getElementById('cv');
+var d = document.getElementById('root').dataset;
+var TITLE = d.title || 'When I Was Your Man';
+var ARTIST = d.artist || 'Bruno Mars';
+var LINE1 = d.line1 || 'Thoughts';
+var LINE2 = d.line2 || 'in the Winter';
+var W = widget.width;
+var H = widget.height;
+c.width = W;
+c.height = H;
+c.style.width = W + 'px';
+c.style.height = H + 'px';
+var ctx = c.getContext('2d');
+var K = H / 402;
+var DW = W / K;
+var dark = widget.isDark;
+var playing = false;
+var running = false;
+var angle = 0;
+var tick = 0;
+var bars = [10, 18, 26, 14, 30, 22, 12, 34, 20, 16, 28, 38, 18, 12, 24, 32, 14, 22, 40, 26, 16, 10, 20, 14, 8, 12];
+
+function X(v) { return v / 858 * DW; }
+
+function pal() {
+  if (dark) {
+    return { top1: '#47474b', top2: '#3d3d41', panel1: '#525255', panel2: '#4a4a4d', edge: 'rgba(255,255,255,0.12)', title: '#ffffff', artist: '#8e8e93', hand: 'rgba(255,255,255,0.92)', btn: '#929296', play1: '#aaaaae', play2: '#8c8c90', playFg: '#f6f6f8' };
+  }
+  return { top1: '#f4f4f7', top2: '#e6e6eb', panel1: '#ffffff', panel2: '#f6f6f8', edge: 'rgba(0,0,0,0.08)', title: '#1c1c1e', artist: '#8e8e93', hand: 'rgba(28,28,30,0.85)', btn: '#a1a1a6', play1: '#b6b6bb', play2: '#98989d', playFg: '#ffffff' };
+}
+
+function circle(x, y, r) {
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+}
+
+function drawRecord() {
+  var cx = 191;
+  var cy = 138;
+  var R = 128;
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.45)';
+  ctx.shadowBlur = 26;
+  ctx.shadowOffsetY = 6;
+  ctx.fillStyle = '#0b0b0c';
+  circle(cx, cy, R);
+  ctx.fill();
+  ctx.restore();
+  var g = ctx.createRadialGradient(cx, cy, 20, cx, cy, R);
+  g.addColorStop(0, '#1b1b1d');
+  g.addColorStop(1, '#050505');
+  ctx.fillStyle = g;
+  circle(cx, cy, R);
+  ctx.fill();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+  for (var r = 72; r < R - 4; r += 9) {
+    circle(cx, cy, r);
+    ctx.stroke();
+  }
+  if (ctx.createConicGradient) {
+    var cg = ctx.createConicGradient(angle, cx, cy);
+    cg.addColorStop(0, 'rgba(255,255,255,0)');
+    cg.addColorStop(0.12, 'rgba(255,255,255,0.10)');
+    cg.addColorStop(0.25, 'rgba(255,255,255,0)');
+    cg.addColorStop(0.5, 'rgba(255,255,255,0)');
+    cg.addColorStop(0.62, 'rgba(255,255,255,0.10)');
+    cg.addColorStop(0.75, 'rgba(255,255,255,0)');
+    cg.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = cg;
+    circle(cx, cy, R);
+    ctx.fill();
+  }
+  var lg = ctx.createRadialGradient(cx - 12, cy - 14, 4, cx, cy, 60);
+  lg.addColorStop(0, '#ff3b30');
+  lg.addColorStop(1, '#d3201a');
+  ctx.fillStyle = lg;
+  circle(cx, cy, 59);
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(120,0,0,0.45)';
+  circle(cx, cy, 58);
+  ctx.stroke();
+  ctx.fillStyle = '#f2f2f2';
+  circle(cx, cy, 27);
+  ctx.fill();
+  ctx.fillStyle = '#d9d9db';
+  circle(cx, cy, 18);
+  ctx.fill();
+}
+
+function drawArm() {
+  var ax = 331;
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.35)';
+  ctx.shadowBlur = 6;
+  ctx.shadowOffsetX = 2;
+  var g = ctx.createLinearGradient(ax - 4, 0, ax + 4, 0);
+  g.addColorStop(0, '#8e8e93');
+  g.addColorStop(0.5, '#e5e5ea');
+  g.addColorStop(1, '#a1a1a6');
+  ctx.strokeStyle = g;
+  ctx.lineWidth = 7;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(ax, -4);
+  ctx.lineTo(ax, 142);
+  ctx.bezierCurveTo(ax, 160, ax - 6, 168, ax - 13, 175);
+  ctx.stroke();
+  ctx.restore();
+  ctx.save();
+  ctx.translate(ax - 20, 184);
+  ctx.rotate(0.6);
+  ctx.fillStyle = '#d4d4d9';
+  ctx.beginPath();
+  ctx.roundRect(-8, -7, 16, 28, 6);
+  ctx.fill();
+  ctx.fillStyle = '#6e6e73';
+  ctx.beginPath();
+  ctx.roundRect(-8, 11, 16, 10, [0, 0, 6, 6]);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawTexts(p) {
+  var hs = [10, 18, 28, 18, 10];
+  ctx.fillStyle = '#e8352f';
+  for (var i = 0; i < 5; i++) {
+    ctx.beginPath();
+    ctx.roundRect(366 + i * 7, 56 - hs[i] / 2, 4, hs[i], 2);
+    ctx.fill();
+  }
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 26px sans-serif';
+  ctx.fillStyle = '#e8352f';
+  ctx.fillText('网易云音乐', 410, 57);
+  ctx.font = '500 36px sans-serif';
+  ctx.fillStyle = p.title;
+  ctx.fillText(TITLE, 366, 136);
+  ctx.font = '30px sans-serif';
+  ctx.fillStyle = p.artist;
+  ctx.fillText(ARTIST, 366, 196);
+}
+
+function panelPath(closeIt) {
+  ctx.beginPath();
+  ctx.moveTo(0, 236);
+  ctx.arcTo(0, 186, 46, 186, 46);
+  ctx.lineTo(210, 186);
+  ctx.bezierCurveTo(256, 186, 254, 258, 300, 258);
+  ctx.lineTo(DW - 52, 258);
+  ctx.arcTo(DW, 258, DW, 310, 52);
+  if (closeIt) {
+    ctx.lineTo(DW, 402);
+    ctx.lineTo(0, 402);
+    ctx.closePath();
+  }
+}
+
+function drawPanel(p) {
+  var g = ctx.createLinearGradient(0, 186, 0, 402);
+  g.addColorStop(0, p.panel1);
+  g.addColorStop(1, p.panel2);
+  ctx.fillStyle = g;
+  panelPath(true);
+  ctx.fill();
+  ctx.strokeStyle = p.edge;
+  ctx.lineWidth = 1.5;
+  panelPath(false);
+  ctx.stroke();
+  var wg = ctx.createLinearGradient(0, 208, 0, 250);
+  wg.addColorStop(0, '#ff7a55');
+  wg.addColorStop(1, '#c8352b');
+  ctx.fillStyle = wg;
+  for (var i = 0; i < bars.length; i++) {
+    var h = bars[i] * 0.95;
+    if (playing) h = h * (0.7 + 0.3 * Math.sin(tick * 0.12 + i * 0.7));
+    ctx.beginPath();
+    ctx.roundRect(52 + i * 6.2, 250 - h, 3.6, h, 1.8);
+    ctx.fill();
+  }
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = p.hand;
+  ctx.font = 'italic 38px cursive';
+  ctx.fillText(LINE1, 56, 322);
+  ctx.font = 'italic 34px cursive';
+  ctx.fillText(LINE2, 60, 358);
+}
+
+function tri(x, y, w, h, dir) {
+  ctx.beginPath();
+  if (dir > 0) {
+    ctx.moveTo(x, y - h / 2);
+    ctx.lineTo(x + w, y);
+    ctx.lineTo(x, y + h / 2);
+  } else {
+    ctx.moveTo(x + w, y - h / 2);
+    ctx.lineTo(x, y);
+    ctx.lineTo(x + w, y + h / 2);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+}
+
+function drawButtons(p) {
+  var y = 336;
+  ctx.fillStyle = p.btn;
+  ctx.strokeStyle = p.btn;
+  ctx.lineWidth = 3;
+  ctx.lineJoin = 'round';
+  var pc = X(388);
+  tri(pc - 23, y, 22, 32, -1);
+  tri(pc - 1, y, 22, 32, -1);
+  var nc = X(745);
+  tri(nc - 22, y, 22, 32, 1);
+  tri(nc, y, 22, 32, 1);
+  var cx = X(567);
+  var cy = 335;
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.25)';
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetY = 3;
+  var g = ctx.createLinearGradient(0, cy - 29, 0, cy + 29);
+  g.addColorStop(0, p.play1);
+  g.addColorStop(1, p.play2);
+  ctx.fillStyle = g;
+  circle(cx, cy, 29);
+  ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = p.playFg;
+  ctx.strokeStyle = p.playFg;
+  if (playing) {
+    ctx.beginPath();
+    ctx.roundRect(cx - 11, cy - 13, 7, 26, 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.roundRect(cx + 4, cy - 13, 7, 26, 2);
+    ctx.fill();
+  } else {
+    tri(cx - 9, cy, 24, 28, 1);
+  }
+}
+
+function draw() {
+  var p = pal();
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  ctx.setTransform(K, 0, 0, K, 0, 0);
+  ctx.beginPath();
+  ctx.roundRect(0, 0, DW, 402, 40);
+  ctx.clip();
+  var bg = ctx.createLinearGradient(0, 0, 0, 402);
+  bg.addColorStop(0, p.top1);
+  bg.addColorStop(1, p.top2);
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, DW, 402);
+  drawRecord();
+  drawArm();
+  drawTexts(p);
+  drawPanel(p);
+  drawButtons(p);
+  ctx.restore();
+}
+
+function loop() {
+  if (!playing) {
+    running = false;
+    return;
+  }
+  angle += 0.03;
+  tick += 1;
+  draw();
+  requestAnimationFrame(loop);
+}
+
+function place(id, cx, cy, r) {
+  var el = document.getElementById(id);
+  el.style.left = ((cx - r) * K) + 'px';
+  el.style.top = ((cy - r) * K) + 'px';
+  el.style.width = (r * 2 * K) + 'px';
+  el.style.height = (r * 2 * K) + 'px';
+}
+place('prev', X(388), 336, 40);
+place('play', X(567), 335, 40);
+place('next', X(745), 336, 40);
+
+document.getElementById('prev').onclick = function () {
+  angle = 0;
+  tick = 0;
+  draw();
+};
+document.getElementById('next').onclick = function () {
+  angle = 0;
+  tick = 0;
+  draw();
+};
+document.getElementById('play').onclick = function () {
+  playing = !playing;
+  draw();
+  if (playing && !running) {
+    running = true;
+    requestAnimationFrame(loop);
+  }
+};
+widget.onThemeChange(function (v) {
+  dark = v;
+  draw();
+});
+draw();
+```

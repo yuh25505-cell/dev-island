@@ -11,6 +11,7 @@ import android.graphics.Typeface as AndroidTypeface
 object AppearanceFonts {
     private val single = HashMap<String, AndroidTypeface>()
     private val previews = HashMap<String, FontFamily>()
+    private val combos = HashMap<String, FontFamily>()
     private var original: AndroidTypeface? = null
 
     @Synchronized
@@ -32,20 +33,30 @@ object AppearanceFonts {
         return family
     }
 
+    // 给全局换字体用：文字字体 + 表情字体合成一个，粗体文字用加粗版
+    @Synchronized
+    fun composeFamily(textPath: String, emojiPath: String, bold: Boolean): FontFamily? {
+        val key = "$textPath|$emojiPath|$bold"
+        combos[key]?.let { return it }
+        val tf = combined(textPath, emojiPath) ?: return null
+        val face = if (bold) AndroidTypeface.create(tf, AndroidTypeface.BOLD) else tf
+        val family = FontFamily(ComposeTypeface(face))
+        combos[key] = family
+        return family
+    }
+
     @Synchronized
     fun forget(path: String) {
         single.remove(path)
         previews.remove(path)
+        combos.clear()
     }
 
-    // 把系统默认字体换成用户选的字体，随时可以调用，换完界面会马上刷新。两个都没选就还原成系统自带字体
+    // 当前选的字体同步给系统默认字体（给非 Compose 的文字用），两个都没选就还原
     @Synchronized
     fun applyDefault(textPath: String, emojiPath: String) {
         if (original == null) original = AndroidTypeface.DEFAULT
-        val wanted = if (Build.VERSION.SDK_INT >= 29) listOf(textPath, emojiPath) else listOf(textPath)
-        val paths = wanted.filter { it.isNotBlank() && File(it).isFile }
-        val tf = if (paths.isEmpty()) original else (build(paths) ?: original)
-        if (tf == null) return
+        val tf = combined(textPath, emojiPath) ?: original ?: return
         try {
             val field = AndroidTypeface::class.java.getDeclaredField("DEFAULT")
             field.isAccessible = true
@@ -53,6 +64,13 @@ object AppearanceFonts {
         } catch (e: Throwable) {
             // 系统不允许就保持默认字体
         }
+    }
+
+    private fun combined(textPath: String, emojiPath: String): AndroidTypeface? {
+        val wanted = if (Build.VERSION.SDK_INT >= 29) listOf(textPath, emojiPath) else listOf(textPath)
+        val paths = wanted.filter { it.isNotBlank() && File(it).isFile }
+        if (paths.isEmpty()) return null
+        return build(paths)
     }
 
     private fun build(paths: List<String>): AndroidTypeface? = try {
@@ -70,8 +88,7 @@ object AppearanceFonts {
             }
             builder?.setSystemFallback("sans-serif")?.build()
         } else {
-            val first = paths.firstOrNull()?.let { AndroidTypeface.createFromFile(File(it)) }
-            if (first == null || first === AndroidTypeface.DEFAULT) null else first
+            paths.firstOrNull()?.let { AndroidTypeface.createFromFile(File(it)) }
         }
     } catch (e: Exception) {
         null

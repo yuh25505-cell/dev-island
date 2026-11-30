@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.homeWidgetDataStore by preferencesDataStore(name = "home_widgets")
@@ -108,6 +109,23 @@ class HomeWidgetTextStore(private val context: Context) {
         context.homeWidgetDataStore.edit { prefs ->
             prefs.remove(key(PHOTO, copy))
             prefs.remove(key(PHOTO_CAPTION, copy))
+        }
+    }
+
+    // 导出桌面主题：把所有组件的文字、图片、样式原样取出来
+    suspend fun exportAll(): Map<String, String> {
+        val result = LinkedHashMap<String, String>()
+        context.homeWidgetDataStore.data.first().asMap().forEach { (k, v) ->
+            if (v is String) result[k.name] = v
+        }
+        return result
+    }
+
+    // 导入桌面主题：现有的全部换成传进来的
+    suspend fun importAll(values: Map<String, String>) {
+        context.homeWidgetDataStore.edit { prefs ->
+            prefs.clear()
+            values.forEach { (k, v) -> prefs[stringPreferencesKey(k)] = v }
         }
     }
 

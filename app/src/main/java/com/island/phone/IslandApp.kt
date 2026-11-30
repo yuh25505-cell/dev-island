@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -40,20 +41,24 @@ fun IslandApp(mode: ThemeMode, onModeChange: (ThemeMode) -> Unit) {
     val navigator = remember { IslandNavigator(Route.Home) }
     var booting by rememberSaveable { mutableStateOf(true) }
     var locked by rememberSaveable { mutableStateOf(true) }
+    // 导入桌面主题后加一，主屏幕按新数字重新建一次，就会读到刚导入的桌面
+    var homeRev by remember { mutableStateOf(0) }
     AppearanceProvider {
     Box(Modifier.fillMaxSize()) {
         IslandNavHost(navigator) { route ->
             when (route) {
-                Route.Home -> HomeScreen(
-                    mode = mode,
-                    onModeChange = onModeChange,
-                    onOpenApp = { iconName ->
-                        when (iconName) {
-                            "Setup" -> navigator.push(Route.Settings)
-                            "Style" -> navigator.push(Route.Appearance)
-                        }
-                    },
-                )
+                Route.Home -> key(homeRev) {
+                    HomeScreen(
+                        mode = mode,
+                        onModeChange = onModeChange,
+                        onOpenApp = { iconName ->
+                            when (iconName) {
+                                "Setup" -> navigator.push(Route.Settings)
+                                "Style" -> navigator.push(Route.Appearance)
+                            }
+                        },
+                    )
+                }
                 Route.Settings -> SettingsScreen(
                     mode = mode,
                     onModeChange = onModeChange,
@@ -73,6 +78,7 @@ fun IslandApp(mode: ThemeMode, onModeChange: (ThemeMode) -> Unit) {
                     onOpenIcons = { navigator.push(Route.AppearanceIcons) },
                     onOpenFonts = { navigator.push(Route.AppearanceFonts(false)) },
                     onOpenEmojiFonts = { navigator.push(Route.AppearanceFonts(true)) },
+                    onThemeImported = { homeRev += 1 },
                 )
                 Route.AppearanceWallpaper -> WallpaperScreen(onBack = { navigator.pop() })
                 Route.AppearanceIcons -> IconsScreen(onBack = { navigator.pop() })

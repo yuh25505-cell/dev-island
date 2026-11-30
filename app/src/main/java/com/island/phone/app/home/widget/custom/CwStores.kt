@@ -42,6 +42,13 @@ internal object CwLibrary {
         persist()
     }
 
+    // 导入桌面主题：整个组件库换成传进来的这一份
+    fun replaceAll(list: List<CwDef>) {
+        defs.clear()
+        defs.addAll(list)
+        persist()
+    }
+
     // 马上写进手机文件（文件很小），这样就算后面程序出问题闪退，导入的组件也不会丢
     private fun persist() {
         val s = store ?: return
@@ -110,6 +117,8 @@ internal object CwInstances {
 
     fun get(n: Int): CwInstance? = map[n]
 
+    fun all(): List<CwInstance> = map.values.toList()
+
     fun spanOf(n: Int): Pair<Int, Int>? = map[n]?.let { Pair(it.cols, it.rows) }
 
     fun create(defId: String, cols: Int, rows: Int): Int {
@@ -123,6 +132,13 @@ internal object CwInstances {
     fun update(i: CwInstance) {
         map[i.n] = i
         version.value = version.value + 1
+        persist()
+    }
+
+    // 导入桌面主题：桌面上的自定义组件整个换成传进来的这一批（主屏幕会随后重新载入，所以这里不用通知刷新）
+    fun replaceAll(list: List<CwInstance>) {
+        map.clear()
+        list.forEach { map[it.n] = it }
         persist()
     }
 

@@ -34,11 +34,16 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-// 锁屏底部的手电筒（左）和相机（右）。lightContent 为真表示背后偏暗，按钮用浅色底；为假表示背后偏亮，按钮用深色底
+internal enum class LockGlyph { TORCH, CAMERA }
+
+private val LitInk = Color(0xFF1C1C1E)
+
+// 锁屏底部的手电筒（左）和相机（右）。颜色都从 look 里拿
 @Composable
-internal fun LockQuickButtons(lightContent: Boolean, modifier: Modifier = Modifier) {
+internal fun LockQuickButtons(look: LockLook, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val torchId = remember {
         try {
@@ -81,78 +86,113 @@ internal fun LockQuickButtons(lightContent: Boolean, modifier: Modifier = Modifi
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (torchId != null) {
-            QuickButton(lightContent = lightContent, lit = torchOn, onClick = {
-                try {
-                    val m = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
-                    m.setTorchMode(torchId, !torchOn)
-                } catch (e: Exception) {
-                }
-            }) { color -> drawTorch(color) }
+            val source = remember { MutableInteractionSource() }
+            LockGlyphCircle(
+                glyph = LockGlyph.TORCH,
+                circle = if (torchOn) Color.White.copy(alpha = 0.95f) else look.torchCircle,
+                ink = if (torchOn) LitInk else look.torchGlyph,
+                size = 50.dp,
+                modifier = Modifier.clickable(interactionSource = source, indication = null) {
+                    try {
+                        val m = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+                        m.setTorchMode(torchId, !torchOn)
+                    } catch (e: Exception) {
+                    }
+                },
+            )
         } else {
             Spacer(Modifier.size(50.dp))
         }
-        QuickButton(lightContent = lightContent, lit = false, onClick = {
-            try {
-                context.startActivity(
-                    Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                )
-            } catch (e: Exception) {
-            }
-        }) { color -> drawCamera(color) }
+        val cameraSource = remember { MutableInteractionSource() }
+        LockGlyphCircle(
+            glyph = LockGlyph.CAMERA,
+            circle = look.cameraCircle,
+            ink = look.cameraGlyph,
+            size = 50.dp,
+            modifier = Modifier.clickable(interactionSource = cameraSource, indication = null) {
+                try {
+                    context.startActivity(
+                        Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                } catch (e: Exception) {
+                }
+            },
+        )
     }
 }
 
+// 一个圆形按钮的样子（锁屏和外观里的预览共用），图标占圆的一半左右
 @Composable
-private fun QuickButton(
-    lightContent: Boolean,
-    lit: Boolean,
-    onClick: () -> Unit,
-    icon: DrawScope.(Color) -> Unit,
+internal fun LockGlyphCircle(
+    glyph: LockGlyph,
+    circle: Color,
+    ink: Color,
+    size: Dp,
+    modifier: Modifier = Modifier,
 ) {
-    val circle = when {
-        lit -> Color.White.copy(alpha = 0.95f)
-        lightContent -> Color.White.copy(alpha = 0.25f)
-        else -> Color.Black.copy(alpha = 0.22f)
-    }
-    val glyph = if (lit) Color(0xFF1C1C1E) else Color.White.copy(alpha = 0.95f)
-    val source = remember { MutableInteractionSource() }
     Box(
-        Modifier
-            .size(50.dp)
+        modifier
+            .size(size)
             .clip(CircleShape)
-            .background(circle)
-            .clickable(interactionSource = source, indication = null, onClick = onClick),
+            .background(circle),
         contentAlignment = Alignment.Center,
     ) {
         Canvas(
             Modifier
-                .size(22.dp)
+                .size(size * 0.5f)
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
         ) {
-            icon(glyph)
+            if (glyph == LockGlyph.TORCH) drawTorch(ink) else drawCamera(ink)
         }
     }
 }
 
+// 以 24 格为标准画：宽的圆角头、稍窄的机身、机身上挂一个开关槽
 private fun DrawScope.drawTorch(color: Color) {
-    val w = size.width
-    val h = size.height
-    drawRoundRect(color = color, topLeft = Offset(w * 0.22f, 0f), size = Size(w * 0.56f, h * 0.3f), cornerRadius = CornerRadius(w * 0.1f))
-    drawRoundRect(color = color, topLeft = Offset(w * 0.32f, h * 0.26f), size = Size(w * 0.36f, h * 0.74f), cornerRadius = CornerRadius(w * 0.12f))
+    val u = size.width / 24f
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(5.2f * u, 0.5f * u),
+        size = Size(13.6f * u, 6.4f * u),
+        cornerRadius = CornerRadius(2.2f * u),
+    )
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(7.4f * u, 5.4f * u),
+        size = Size(9.2f * u, 18f * u),
+        cornerRadius = CornerRadius(2.8f * u),
+    )
     drawRoundRect(
         color = Color.Black,
-        topLeft = Offset(w * 0.45f, h * 0.46f),
-        size = Size(w * 0.1f, h * 0.2f),
-        cornerRadius = CornerRadius(w * 0.05f),
+        topLeft = Offset(10.6f * u, 9.8f * u),
+        size = Size(2.8f * u, 6f * u),
+        cornerRadius = CornerRadius(1.4f * u),
         blendMode = BlendMode.Clear,
+    )
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(11.4f * u, 10.8f * u),
+        size = Size(1.2f * u, 2.4f * u),
+        cornerRadius = CornerRadius(0.6f * u),
     )
 }
 
+// 相机：圆角机身、顶上一块凸起、镜头一圈空隙加中间圆心、右上角一个小点
 private fun DrawScope.drawCamera(color: Color) {
-    val w = size.width
-    val h = size.height
-    drawRoundRect(color = color, topLeft = Offset(0f, h * 0.2f), size = Size(w, h * 0.72f), cornerRadius = CornerRadius(w * 0.16f))
-    drawRoundRect(color = color, topLeft = Offset(w * 0.3f, h * 0.08f), size = Size(w * 0.4f, h * 0.2f), cornerRadius = CornerRadius(w * 0.06f))
-    drawCircle(color = Color.Black, radius = w * 0.25f, center = Offset(w / 2f, h * 0.56f), blendMode = BlendMode.Clear)
-    drawCircle(color = color, radius = w * 0.14f, center = Offset(w / 2f, h * 0.56f))
+    val u = size.width / 24f
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(0f, 4.6f * u),
+        size = Size(24f * u, 17.4f * u),
+        cornerRadius = CornerRadius(4.2f * u),
+    )
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(6.6f * u, 1.8f * u),
+        size = Size(7.6f * u, 4.4f * u),
+        cornerRadius = CornerRadius(1.6f * u),
+    )
+    drawCircle(color = Color.Black, radius = 5.6f * u, center = Offset(12f * u, 13.4f * u), blendMode = BlendMode.Clear)
+    drawCircle(color = color, radius = 3.3f * u, center = Offset(12f * u, 13.4f * u))
+    drawCircle(color = Color.Black, radius = 1.15f * u, center = Offset(19.4f * u, 8.6f * u), blendMode = BlendMode.Clear)
 }

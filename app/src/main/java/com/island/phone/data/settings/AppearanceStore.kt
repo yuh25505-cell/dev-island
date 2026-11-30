@@ -13,6 +13,7 @@ data class FontEntry(val id: String, val name: String, val path: String)
 data class AppearanceState(
     val wallpaper: String = "",
     val lockWallpaper: String = "",
+    val lockTones: Map<String, Int> = emptyMap(),
     val icons: Map<String, String> = emptyMap(),
     val fonts: List<FontEntry> = emptyList(),
     val emojiFonts: List<FontEntry> = emptyList(),
@@ -24,10 +25,11 @@ data class AppearanceState(
     val emojiFontPath: String get() = emojiFonts.firstOrNull { it.id == emojiFontId }?.path.orEmpty()
 }
 
-// 外观设置：桌面壁纸、锁屏壁纸、桌面图标、字体、表情字体、字体大小。存在 settings 同一个文件里，跟着备份和清空数据走
+// 外观设置：桌面壁纸、锁屏壁纸、锁屏各部分的深浅、桌面图标、字体、表情字体、字体大小。存在 settings 同一个文件里，跟着备份和清空数据走
 class AppearanceStore(private val context: Context) {
     private val wallpaperKey = stringPreferencesKey("appearance_wallpaper")
     private val lockWallpaperKey = stringPreferencesKey("appearance_lock_wallpaper")
+    private val lockTonesKey = stringPreferencesKey("appearance_lock_tones")
     private val iconsKey = stringPreferencesKey("appearance_icons")
     private val fontsKey = stringPreferencesKey("appearance_fonts")
     private val emojiFontsKey = stringPreferencesKey("appearance_emoji_fonts")
@@ -39,6 +41,7 @@ class AppearanceStore(private val context: Context) {
         AppearanceState(
             wallpaper = p[wallpaperKey].orEmpty(),
             lockWallpaper = p[lockWallpaperKey].orEmpty(),
+            lockTones = decodeTones(p[lockTonesKey]),
             icons = decodeIcons(p[iconsKey]),
             fonts = decodeFonts(p[fontsKey]),
             emojiFonts = decodeFonts(p[emojiFontsKey]),
@@ -57,6 +60,15 @@ class AppearanceStore(private val context: Context) {
     suspend fun setLockWallpaper(path: String) {
         context.settingsDataStore.edit { p ->
             if (path.isBlank()) p.remove(lockWallpaperKey) else p[lockWallpaperKey] = path
+        }
+    }
+
+    // 锁屏某一部分的深浅：0 跟随壁纸，1 浅色，2 深色
+    suspend fun setLockTone(name: String, tone: Int) {
+        context.settingsDataStore.edit { p ->
+            val map = decodeTones(p[lockTonesKey]).toMutableMap()
+            if (tone == 0) map.remove(name) else map[name] = tone
+            if (map.isEmpty()) p.remove(lockTonesKey) else p[lockTonesKey] = encodeTones(map)
         }
     }
 
@@ -115,6 +127,19 @@ class AppearanceStore(private val context: Context) {
     private fun selectKey(emoji: Boolean): Preferences.Key<String> = if (emoji) emojiFontIdKey else fontIdKey
 
     private fun clean(text: String): String = text.replace('\t', ' ').replace('\n', ' ')
+
+    private fun encodeTones(map: Map<String, Int>): String =
+        map.entries.joinToString(";") { "${it.key}:${it.value}" }
+
+    private fun decodeTones(raw: String?): Map<String, Int> {
+        val result = LinkedHashMap<String, Int>()
+        raw.orEmpty().split(";").forEach { part ->
+            val pair = part.split(":")
+            val tone = pair.getOrNull(1)?.toIntOrNull()
+            if (pair.size == 2 && pair[0].isNotBlank() && tone != null && tone in 1..2) result[pair[0]] = tone
+        }
+        return result
+    }
 
     private fun encodeIcons(map: Map<String, String>): String =
         map.entries.joinToString("\n") { "${clean(it.key)}\t${clean(it.value)}" }

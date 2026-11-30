@@ -5,13 +5,17 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,7 +29,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.island.phone.app.lock.LockGlyph
+import com.island.phone.app.lock.LockGlyphCircle
+import com.island.phone.app.lock.LockTone
+import com.island.phone.app.lock.rememberLockLook
 import com.island.phone.app.settings.SettingsGap
 import com.island.phone.app.settings.SettingsGroup
 import com.island.phone.app.settings.SettingsPage
@@ -44,8 +55,11 @@ fun LockWallpaperScreen(onBack: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val store = remember { AppearanceStore(context) }
     val scope = rememberCoroutineScope()
-    val wallpaper = LocalAppearance.current.lockWallpaper
+    val ap = LocalAppearance.current
+    val wallpaper = ap.lockWallpaper
+    val look = rememberLockLook(wallpaper)
     var resetSheet by remember { mutableStateOf(false) }
+    var toneKey by remember { mutableStateOf<String?>(null) }
     var toastOn by remember { mutableStateOf(false) }
     var toastText by remember { mutableStateOf("") }
 
@@ -99,6 +113,36 @@ fun LockWallpaperScreen(onBack: () -> Unit) {
                             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f)))
                         }
                     }
+                    Column(
+                        Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 34.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        BasicText(
+                            text = "7月13日 周日",
+                            style = TextStyle(color = look.date, fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
+                        )
+                        BasicText(
+                            text = "14:20",
+                            style = TextStyle(
+                                color = look.time,
+                                fontSize = 46.sp,
+                                lineHeight = 52.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                        )
+                    }
+                    Row(
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(start = 14.dp, end = 14.dp, bottom = 18.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        LockGlyphCircle(LockGlyph.TORCH, look.torchCircle, look.torchGlyph, 32.dp)
+                        LockGlyphCircle(LockGlyph.CAMERA, look.cameraCircle, look.cameraGlyph, 32.dp)
+                    }
                 }
             }
             SettingsGroup {
@@ -110,7 +154,36 @@ fun LockWallpaperScreen(onBack: () -> Unit) {
                     AppearanceCenterRow(title = "恢复默认锁屏壁纸", color = colors.red, onClick = { resetSheet = true })
                 }
             }
+            SettingsGap()
+            SettingsGroup {
+                LockTone.keys.forEachIndexed { index, key ->
+                    AppearanceRow(
+                        title = LockTone.title(key),
+                        value = LockTone.valueName(ap.lockTones[key] ?: LockTone.AUTO),
+                        divider = index < LockTone.keys.lastIndex,
+                        onClick = { toneKey = key },
+                    )
+                }
+            }
         }
+
+        val pickedKey = toneKey
+        val currentTone = if (pickedKey == null) LockTone.AUTO else ap.lockTones[pickedKey] ?: LockTone.AUTO
+        IosActionSheet(
+            visible = pickedKey != null,
+            actions = if (pickedKey == null) {
+                emptyList()
+            } else {
+                listOf(LockTone.AUTO, LockTone.LIGHT, LockTone.DARK).map { tone ->
+                    SheetAction(title = LockTone.valueName(tone), selected = currentTone == tone) {
+                        toneKey = null
+                        scope.launch { store.setLockTone(pickedKey, tone) }
+                    }
+                }
+            },
+            cancelText = "取消",
+            onDismiss = { toneKey = null },
+        )
 
         IosActionSheet(
             visible = resetSheet,

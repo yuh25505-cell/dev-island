@@ -39,22 +39,7 @@ fun LockScreen(onUnlocked: () -> Unit) {
     val finish by rememberUpdatedState(onUnlocked)
     val notices by LockNoticeStore.notices.collectAsStateWithLifecycle()
     val lockWallpaper = LocalAppearance.current.lockWallpaper
-    val luma = if (lockWallpaper.isNotBlank()) rememberWallpaperLuma(lockWallpaper) else null
-    // 夜间壁纸上会盖一层淡黑，实际看到的比原图暗一点
-    val shade = if (colors.isDark) 0.7f else 1f
-    // 真：那一块背后偏暗，字和按钮用浅色；假：偏亮，用深色；空：没设壁纸，跟主题走
-    val topDark: Boolean? = luma?.let { it.top * shade < 0.6f }
-    val bottomDark: Boolean = luma?.let { it.bottom * shade < 0.6f } ?: colors.isDark
-    val timeColor = when (topDark) {
-        null -> Color.Unspecified
-        true -> Color.White
-        false -> Color(0xFF1C1C1E)
-    }
-    val dateColor = when (topDark) {
-        null -> Color.Unspecified
-        true -> Color.White.copy(alpha = 0.75f)
-        false -> Color(0xFF1C1C1E).copy(alpha = 0.65f)
-    }
+    val look = rememberLockLook(lockWallpaper)
     var heightPx by remember { mutableFloatStateOf(1f) }
     var offsetY by remember { mutableFloatStateOf(0f) }
     var unlocking by remember { mutableStateOf(false) }
@@ -111,8 +96,8 @@ fun LockScreen(onUnlocked: () -> Unit) {
                 .align(Alignment.TopCenter)
                 .statusBarsPadding()
                 .padding(top = 56.dp),
-            timeColor = timeColor,
-            dateColor = dateColor,
+            timeColor = look.time,
+            dateColor = look.date,
         )
         LockNoticeList(
             notices = notices,
@@ -123,7 +108,7 @@ fun LockScreen(onUnlocked: () -> Unit) {
                 .padding(start = 16.dp, end = 16.dp, bottom = 112.dp),
         )
         LockQuickButtons(
-            lightContent = bottomDark,
+            look = look,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()

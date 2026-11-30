@@ -155,15 +155,15 @@ internal fun LockGlyphCircle(
 // 分界线：网头和下面主体之间留一条横向细缝
 // 连接肩部：从网头主体向下带弧度收窄，接到手柄
 // 手柄：竖直长条圆角机身，边缘圆润
-// 按钮：手柄中上部一个竖向小圆角椅圆，里面一个浅色高光
+// 按钮：手柄中上部一个竖向小圆角椅圆，里面的浅色高光圆点在下面
 private fun DrawScope.drawTorch(color: Color) {
     val u = size.width / 24f
     val lens = Path().apply {
         addRoundRect(
             RoundRect(
-                left = 7.2f * u,
+                left = 7.7f * u,
                 top = 0.5f * u,
-                right = 16.8f * u,
+                right = 16.3f * u,
                 bottom = 3.6f * u,
                 topLeftCornerRadius = CornerRadius(1.8f * u),
                 topRightCornerRadius = CornerRadius(1.8f * u),
@@ -199,7 +199,7 @@ private fun DrawScope.drawTorch(color: Color) {
     )
     drawRoundRect(
         color = color,
-        topLeft = Offset(11.55f * u, 12.1f * u),
+        topLeft = Offset(11.55f * u, 14f * u),
         size = Size(0.9f * u, 1.8f * u),
         cornerRadius = CornerRadius(0.45f * u),
     )
@@ -212,7 +212,7 @@ private fun DrawScope.drawCamera(color: Color) {
         color = color,
         topLeft = Offset(0f, 4.9f * u),
         size = Size(24f * u, 16f * u),
-        cornerRadius = CornerRadius(4.2f * u),
+        cornerRadius = CornerRadius(3.2f * u),
     )
     drawRoundRect(
         color = color,

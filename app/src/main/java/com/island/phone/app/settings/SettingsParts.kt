@@ -81,12 +81,22 @@ fun SettingsPage(
     largeTitle: Boolean,
     backText: String? = null,
     onBack: () -> Unit = {},
+    onTitleClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = IslandTheme.colors
     val scroll = rememberScrollState()
     val density = LocalDensity.current.density
     val progress = if (largeTitle) ((scroll.value / density - 34f) / 14f).coerceIn(0f, 1f) else 1f
+    val titleSource = remember { MutableInteractionSource() }
+    val titlePressed by titleSource.collectIsPressedAsState()
+    val titleClick = if (onTitleClick != null) {
+        Modifier
+            .alpha(if (titlePressed) 0.4f else 1f)
+            .clickable(interactionSource = titleSource, indication = null, onClick = onTitleClick)
+    } else {
+        Modifier
+    }
 
     Box(Modifier.fillMaxSize().background(colors.groupedBackground)) {
         Column(
@@ -100,7 +110,10 @@ fun SettingsPage(
             if (largeTitle) {
                 BasicText(
                     text = title,
-                    modifier = Modifier.padding(start = 20.dp, top = 6.dp, bottom = 12.dp),
+                    modifier = Modifier
+                        .padding(start = 16.dp, top = 2.dp, bottom = 8.dp)
+                        .then(titleClick)
+                        .padding(horizontal = 4.dp, vertical = 4.dp),
                     style = TextStyle(
                         color = colors.label,
                         fontSize = 34.sp,
@@ -134,6 +147,11 @@ fun SettingsPage(
                     text = title,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = if (progress > 0.5f) {
+                        titleClick.padding(horizontal = 12.dp, vertical = 10.dp)
+                    } else {
+                        Modifier
+                    },
                     style = TextStyle(
                         color = colors.label,
                         fontSize = 17.sp,

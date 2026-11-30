@@ -154,7 +154,7 @@ internal fun LockGlyphCircle(
 // 网头：横向扁宽圆角矩形，顶部略带弧度，高度很扁；顶上的平线短一些，底下宽度不变
 // 分界线：网头和下面主体之间留一条横向细缝
 // 连接肩部：从网头主体向下带弧度收窄，接到手柄
-// 手柄：竖直长条圆角机身，边缘圆润
+// 手柄：竖直长条圆角机身，边缘圆润，宽 5.8 格
 // 按钮：手柄中上部一个竖向小圆角椅圆，里面的浅色高光圆点在下面
 private fun DrawScope.drawTorch(color: Color) {
     val u = size.width / 24f
@@ -178,13 +178,13 @@ private fun DrawScope.drawTorch(color: Color) {
         lineTo(15.6f * u, 3.5f * u)
         quadraticBezierTo(16.4f * u, 3.5f * u, 16.4f * u, 4.3f * u)
         lineTo(16.4f * u, 4.8f * u)
-        cubicTo(16.4f * u, 6.2f * u, 15.4f * u, 6.4f * u, 15.4f * u, 7.8f * u)
-        lineTo(15.4f * u, 20.7f * u)
-        quadraticBezierTo(15.4f * u, 23.5f * u, 12.6f * u, 23.5f * u)
-        lineTo(11.4f * u, 23.5f * u)
-        quadraticBezierTo(8.6f * u, 23.5f * u, 8.6f * u, 20.7f * u)
-        lineTo(8.6f * u, 7.8f * u)
-        cubicTo(8.6f * u, 6.4f * u, 7.6f * u, 6.2f * u, 7.6f * u, 4.8f * u)
+        cubicTo(16.4f * u, 6.2f * u, 14.9f * u, 6.4f * u, 14.9f * u, 7.8f * u)
+        lineTo(14.9f * u, 20.7f * u)
+        quadraticBezierTo(14.9f * u, 23.5f * u, 12.1f * u, 23.5f * u)
+        lineTo(11.9f * u, 23.5f * u)
+        quadraticBezierTo(9.1f * u, 23.5f * u, 9.1f * u, 20.7f * u)
+        lineTo(9.1f * u, 7.8f * u)
+        cubicTo(9.1f * u, 6.4f * u, 7.6f * u, 6.2f * u, 7.6f * u, 4.8f * u)
         lineTo(7.6f * u, 4.3f * u)
         quadraticBezierTo(7.6f * u, 3.5f * u, 8.4f * u, 3.5f * u)
         close()

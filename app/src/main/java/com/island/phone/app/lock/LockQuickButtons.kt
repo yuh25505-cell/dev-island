@@ -151,7 +151,7 @@ internal fun LockGlyphCircle(
 }
 
 // 以 24 格为标准画手电筒：
-// 网头：横向扁宽圆角矩形，顶部略带弧度，高度很扁
+// 网头：横向扁宽圆角矩形，顶部略带弧度，高度很扁；顶上的平线短一些，底下宽度不变
 // 分界线：网头和下面主体之间留一条横向细缝
 // 连接肩部：从网头主体向下带弧度收窄，接到手柄
 // 手柄：竖直长条圆角机身，边缘圆润
@@ -161,12 +161,12 @@ private fun DrawScope.drawTorch(color: Color) {
     val lens = Path().apply {
         addRoundRect(
             RoundRect(
-                left = 7.7f * u,
+                left = 7.2f * u,
                 top = 0.5f * u,
-                right = 16.3f * u,
+                right = 16.8f * u,
                 bottom = 3.6f * u,
-                topLeftCornerRadius = CornerRadius(1.8f * u),
-                topRightCornerRadius = CornerRadius(1.8f * u),
+                topLeftCornerRadius = CornerRadius(2.3f * u),
+                topRightCornerRadius = CornerRadius(2.3f * u),
                 bottomRightCornerRadius = CornerRadius(0.8f * u),
                 bottomLeftCornerRadius = CornerRadius(0.8f * u),
             ),

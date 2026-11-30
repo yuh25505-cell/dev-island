@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -39,8 +40,13 @@ private fun rememberMinuteNow(): State<LocalDateTime> {
     return now
 }
 
+// timeColor 和 dateColor 不传（默认）就用主题原来的颜色；传了就用传进来的，锁屏壁纸按明暗给颜色
 @Composable
-fun LockClock(modifier: Modifier = Modifier) {
+fun LockClock(
+    modifier: Modifier = Modifier,
+    timeColor: Color = Color.Unspecified,
+    dateColor: Color = Color.Unspecified,
+) {
     val colors = IslandTheme.colors
     val context = LocalContext.current
     val now by rememberMinuteNow()
@@ -56,7 +62,7 @@ fun LockClock(modifier: Modifier = Modifier) {
         BasicText(
             text = dateText,
             style = TextStyle(
-                color = colors.secondaryLabel,
+                color = if (dateColor == Color.Unspecified) colors.secondaryLabel else dateColor,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
@@ -66,7 +72,7 @@ fun LockClock(modifier: Modifier = Modifier) {
         BasicText(
             text = timeText,
             style = TextStyle(
-                color = colors.label,
+                color = if (timeColor == Color.Unspecified) colors.label else timeColor,
                 fontSize = 116.sp,
                 lineHeight = 130.sp,
                 fontWeight = FontWeight.SemiBold,

@@ -151,7 +151,7 @@ internal fun LockGlyphCircle(
 }
 
 // 以 24 格为标准画手电筒：
-// 网头：横向扁宽圆角矩形，顶部略带弧度
+// 网头：横向扁宽圆角矩形，顶部略带弧度，高度很扁
 // 分界线：网头和下面主体之间留一条横向细缝
 // 连接肩部：从网头主体向下带弧度收窄，接到手柄
 // 手柄：竖直长条圆角机身，边缘圆润
@@ -164,9 +164,9 @@ private fun DrawScope.drawTorch(color: Color) {
                 left = 7.2f * u,
                 top = 0.5f * u,
                 right = 16.8f * u,
-                bottom = 4.9f * u,
-                topLeftCornerRadius = CornerRadius(2.2f * u),
-                topRightCornerRadius = CornerRadius(2.2f * u),
+                bottom = 3.6f * u,
+                topLeftCornerRadius = CornerRadius(1.8f * u),
+                topRightCornerRadius = CornerRadius(1.8f * u),
                 bottomRightCornerRadius = CornerRadius(0.8f * u),
                 bottomLeftCornerRadius = CornerRadius(0.8f * u),
             ),
@@ -174,19 +174,19 @@ private fun DrawScope.drawTorch(color: Color) {
     }
     drawPath(lens, color)
     val body = Path().apply {
-        moveTo(8.4f * u, 5.9f * u)
-        lineTo(15.6f * u, 5.9f * u)
-        quadraticBezierTo(16.4f * u, 5.9f * u, 16.4f * u, 6.7f * u)
-        lineTo(16.4f * u, 7.2f * u)
-        cubicTo(16.4f * u, 8.6f * u, 15.4f * u, 8.8f * u, 15.4f * u, 10.2f * u)
+        moveTo(8.4f * u, 4.5f * u)
+        lineTo(15.6f * u, 4.5f * u)
+        quadraticBezierTo(16.4f * u, 4.5f * u, 16.4f * u, 5.3f * u)
+        lineTo(16.4f * u, 5.8f * u)
+        cubicTo(16.4f * u, 7.2f * u, 15.4f * u, 7.4f * u, 15.4f * u, 8.8f * u)
         lineTo(15.4f * u, 20.7f * u)
         quadraticBezierTo(15.4f * u, 23.5f * u, 12.6f * u, 23.5f * u)
         lineTo(11.4f * u, 23.5f * u)
         quadraticBezierTo(8.6f * u, 23.5f * u, 8.6f * u, 20.7f * u)
-        lineTo(8.6f * u, 10.2f * u)
-        cubicTo(8.6f * u, 8.8f * u, 7.6f * u, 8.6f * u, 7.6f * u, 7.2f * u)
-        lineTo(7.6f * u, 6.7f * u)
-        quadraticBezierTo(7.6f * u, 5.9f * u, 8.4f * u, 5.9f * u)
+        lineTo(8.6f * u, 8.8f * u)
+        cubicTo(8.6f * u, 7.4f * u, 7.6f * u, 7.2f * u, 7.6f * u, 5.8f * u)
+        lineTo(7.6f * u, 5.3f * u)
+        quadraticBezierTo(7.6f * u, 4.5f * u, 8.4f * u, 4.5f * u)
         close()
     }
     drawPath(body, color)

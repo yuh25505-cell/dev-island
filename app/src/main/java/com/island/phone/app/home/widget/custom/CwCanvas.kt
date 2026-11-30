@@ -12,6 +12,7 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.SweepGradient
 import android.graphics.Typeface
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -51,10 +52,17 @@ internal class CwGradient(private val kind: Int, private val v: FloatArray) : Js
         if (list.size == 1) list.add(list[0])
         val colors = IntArray(list.size) { list[it].second }
         val pos = FloatArray(list.size) { list[it].first }
-        return if (kind == 0) {
-            LinearGradient(v[0], v[1], v[2], v[3], colors, pos, Shader.TileMode.CLAMP)
-        } else {
-            RadialGradient(v[3], v[4], maxOf(0.01f, v[5]), colors, pos, Shader.TileMode.CLAMP)
+        return when (kind) {
+            0 -> LinearGradient(v[0], v[1], v[2], v[3], colors, pos, Shader.TileMode.CLAMP)
+            1 -> RadialGradient(v[3], v[4], maxOf(0.01f, v[5]), colors, pos, Shader.TileMode.CLAMP)
+            else -> {
+                // 圆锥渐变：从 3 点钟方向开始顺时针转，起始角度用矩阵旋转
+                val sweep = SweepGradient(v[1], v[2], colors, pos)
+                val m = Matrix()
+                m.setRotate(Math.toDegrees(v[0].toDouble()).toFloat(), v[1], v[2])
+                sweep.setLocalMatrix(m)
+                sweep
+            }
         }
     }
 }
@@ -246,7 +254,8 @@ internal class CwCtx2D(private val state: CwCanvasState, private val element: An
         }
         if (!gotSize) return
         val famLower = fam.toString().lowercase()
-        val base = when {
+        val base: Typeface = when {
+            famLower.contains("cursive") || famLower.contains("script") || famLower.contains("handwriting") -> Typeface.create("cursive", Typeface.NORMAL)
             famLower.contains("mono") || famLower.contains("courier") || famLower.contains("consolas") -> Typeface.MONOSPACE
             famLower.contains("serif") && !famLower.contains("sans") -> Typeface.SERIF
             famLower.contains("times") || famLower.contains("georgia") -> Typeface.SERIF
@@ -457,8 +466,29 @@ internal class CwCtx2D(private val state: CwCanvasState, private val element: An
         def("roundRect") { a ->
             if (ok(n(a, 0), n(a, 1), n(a, 2), n(a, 3))) {
                 val rr = a.arg(4)
-                val r = if (rr is JsArray) (rr.list.firstOrNull()?.let { toNum(it).toFloat() } ?: 0f) else if (rr === Undefined) 0f else toNum(rr).toFloat()
-                path.addRoundRect(RectF(n(a, 0), n(a, 1), n(a, 0) + n(a, 2), n(a, 1) + n(a, 3)), r, r, Path.Direction.CW)
+                // 圆角可以写一个数，也可以写数组：[左上, 右上, 右下, 左下]，写 2 个或 3 个时和网页的规则一致
+                val rs: List<Float> = if (rr is JsArray) rr.list.map { toNum(it).toFloat() } else if (rr === Undefined) emptyList() else listOf(toNum(rr).toFloat())
+                val r = FloatArray(4)
+                when (rs.size) {
+                    0 -> {}
+                    1 -> for (i in 0..3) r[i] = rs[0]
+                    2 -> {
+                        r[0] = rs[0]
+                        r[2] = rs[0]
+                        r[1] = rs[1]
+                        r[3] = rs[1]
+                    }
+                    3 -> {
+                        r[0] = rs[0]
+                        r[1] = rs[1]
+                        r[3] = rs[1]
+                        r[2] = rs[2]
+                    }
+                    else -> for (i in 0..3) r[i] = rs[i]
+                }
+                for (i in 0..3) if (r[i].isNaN() || r[i] < 0f) r[i] = 0f
+                val radii = floatArrayOf(r[0], r[0], r[1], r[1], r[2], r[2], r[3], r[3])
+                path.addRoundRect(RectF(n(a, 0), n(a, 1), n(a, 0) + n(a, 2), n(a, 1) + n(a, 3)), radii, Path.Direction.CW)
                 moveTo(n(a, 0), n(a, 1))
             }
             Undefined
@@ -549,6 +579,7 @@ internal class CwCtx2D(private val state: CwCanvasState, private val element: An
         }
         def("createLinearGradient") { a -> CwGradient(0, floatArrayOf(n(a, 0), n(a, 1), n(a, 2), n(a, 3), 0f, 0f)) }
         def("createRadialGradient") { a -> CwGradient(1, floatArrayOf(n(a, 0), n(a, 1), n(a, 2), n(a, 3), n(a, 4), n(a, 5))) }
+        def("createConicGradient") { a -> CwGradient(2, floatArrayOf(n(a, 0), n(a, 1), n(a, 2), 0f, 0f, 0f)) }
         def("drawImage") { _ -> Undefined }
     }
 

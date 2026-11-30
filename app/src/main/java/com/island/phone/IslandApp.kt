@@ -26,6 +26,11 @@ import com.island.phone.app.settings.api.ApiListScreen
 import com.island.phone.app.settings.api.ApiModelPickScreen
 import com.island.phone.app.settings.api.ApiPresetEditScreen
 import com.island.phone.app.settings.api.ApiPresetsScreen
+import com.island.phone.app.settings.prompt.PromptModuleScreen
+import com.island.phone.app.settings.prompt.PromptPresetEditScreen
+import com.island.phone.app.settings.prompt.PromptPresetsScreen
+import com.island.phone.app.settings.prompt.PromptPreviewScreen
+import com.island.phone.app.settings.prompt.PromptSectionScreen
 import com.island.phone.app.settings.system.BackgroundActivityScreen
 import com.island.phone.app.settings.system.BackupScreen
 import com.island.phone.app.settings.system.RingtoneScreen
@@ -65,6 +70,7 @@ fun IslandApp(mode: ThemeMode, onModeChange: (ThemeMode) -> Unit) {
                     onModeChange = onModeChange,
                     onOpenAccount = { navigator.push(Route.Account) },
                     onOpenPresets = { navigator.push(Route.ApiPresets) },
+                    onOpenPrompts = { navigator.push(Route.PromptPresets) },
                     onOpenKind = { key -> navigator.push(Route.ApiKindPage(key)) },
                     onOpenNotify = { navigator.push(Route.SystemNotify) },
                     onOpenBackground = { navigator.push(Route.SystemBackground) },
@@ -108,6 +114,31 @@ fun IslandApp(mode: ThemeMode, onModeChange: (ThemeMode) -> Unit) {
                 )
                 is Route.ApiModelPick -> ApiModelPickScreen(
                     kindKey = route.kindKey,
+                    onBack = { navigator.pop() },
+                )
+                Route.PromptPresets -> PromptPresetsScreen(
+                    onBack = { navigator.pop() },
+                    onOpenEdit = { id -> navigator.push(Route.PromptPresetEdit(id)) },
+                )
+                is Route.PromptPresetEdit -> PromptPresetEditScreen(
+                    id = route.id,
+                    onBack = { navigator.pop() },
+                    onOpenSection = { section -> navigator.push(Route.PromptSection(route.id, section)) },
+                    onOpenPreview = { navigator.push(Route.PromptPreview(route.id)) },
+                )
+                is Route.PromptSection -> PromptSectionScreen(
+                    presetId = route.presetId,
+                    section = route.section,
+                    onBack = { navigator.pop() },
+                    onOpenModule = { moduleId -> navigator.push(Route.PromptModuleEdit(route.presetId, moduleId)) },
+                )
+                is Route.PromptModuleEdit -> PromptModuleScreen(
+                    presetId = route.presetId,
+                    moduleId = route.moduleId,
+                    onBack = { navigator.pop() },
+                )
+                is Route.PromptPreview -> PromptPreviewScreen(
+                    presetId = route.presetId,
                     onBack = { navigator.pop() },
                 )
                 Route.SystemSettings -> SystemSettingsScreen(

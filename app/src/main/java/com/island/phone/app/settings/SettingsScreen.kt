@@ -62,6 +62,7 @@ fun SettingsScreen(
     onModeChange: (ThemeMode) -> Unit,
     onOpenAccount: () -> Unit,
     onOpenPresets: () -> Unit,
+    onOpenPrompts: () -> Unit,
     onOpenKind: (String) -> Unit,
     onOpenNotify: () -> Unit,
     onOpenBackground: () -> Unit,
@@ -100,6 +101,16 @@ fun SettingsScreen(
                         onClick = { onOpenKind(kind.key) },
                     )
                 }
+            }
+            SettingsGap()
+            SettingsGroup {
+                SettingsRow(
+                    title = "预设",
+                    glyph = SettingsGlyph.API,
+                    tint = colors.pink,
+                    divider = false,
+                    onClick = onOpenPrompts,
+                )
             }
             SettingsGap()
             SettingsGroup {

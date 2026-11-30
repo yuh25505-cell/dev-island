@@ -150,51 +150,58 @@ internal fun LockGlyphCircle(
     }
 }
 
-// 以 24 格为标准画：上面一个宽的灯头，中间留一条细缝，下面是窄一点的长机身，机身上挖一个开关槽，槽里有个小滑块
+// 以 24 格为标准画手电筒：
+// 网头：横向扁宽圆角矩形，顶部略带弧度
+// 分界线：网头和下面主体之间留一条横向细缝
+// 连接肩部：从网头主体向下带弧度收窄，接到手柄
+// 手柄：竖直长条圆角机身，边缘圆润
+// 按钮：手柄中上部一个竖向小圆角椅圆，里面一个浅色高光
 private fun DrawScope.drawTorch(color: Color) {
     val u = size.width / 24f
-    val head = Path().apply {
+    val lens = Path().apply {
         addRoundRect(
             RoundRect(
                 left = 7.2f * u,
                 top = 0.5f * u,
                 right = 16.8f * u,
-                bottom = 5.3f * u,
-                topLeftCornerRadius = CornerRadius(2f * u),
-                topRightCornerRadius = CornerRadius(2f * u),
-                bottomRightCornerRadius = CornerRadius(1f * u),
-                bottomLeftCornerRadius = CornerRadius(1f * u),
+                bottom = 4.9f * u,
+                topLeftCornerRadius = CornerRadius(2.2f * u),
+                topRightCornerRadius = CornerRadius(2.2f * u),
+                bottomRightCornerRadius = CornerRadius(0.8f * u),
+                bottomLeftCornerRadius = CornerRadius(0.8f * u),
             ),
         )
     }
-    drawPath(head, color)
+    drawPath(lens, color)
     val body = Path().apply {
-        addRoundRect(
-            RoundRect(
-                left = 8.3f * u,
-                top = 6.4f * u,
-                right = 15.7f * u,
-                bottom = 23.5f * u,
-                topLeftCornerRadius = CornerRadius(1f * u),
-                topRightCornerRadius = CornerRadius(1f * u),
-                bottomRightCornerRadius = CornerRadius(3f * u),
-                bottomLeftCornerRadius = CornerRadius(3f * u),
-            ),
-        )
+        moveTo(8.4f * u, 5.9f * u)
+        lineTo(15.6f * u, 5.9f * u)
+        quadraticBezierTo(16.4f * u, 5.9f * u, 16.4f * u, 6.7f * u)
+        lineTo(16.4f * u, 7.2f * u)
+        cubicTo(16.4f * u, 8.6f * u, 15.4f * u, 8.8f * u, 15.4f * u, 10.2f * u)
+        lineTo(15.4f * u, 20.7f * u)
+        quadraticBezierTo(15.4f * u, 23.5f * u, 12.6f * u, 23.5f * u)
+        lineTo(11.4f * u, 23.5f * u)
+        quadraticBezierTo(8.6f * u, 23.5f * u, 8.6f * u, 20.7f * u)
+        lineTo(8.6f * u, 10.2f * u)
+        cubicTo(8.6f * u, 8.8f * u, 7.6f * u, 8.6f * u, 7.6f * u, 7.2f * u)
+        lineTo(7.6f * u, 6.7f * u)
+        quadraticBezierTo(7.6f * u, 5.9f * u, 8.4f * u, 5.9f * u)
+        close()
     }
     drawPath(body, color)
     drawRoundRect(
         color = Color.Black,
-        topLeft = Offset(10.95f * u, 11f * u),
-        size = Size(2.1f * u, 5.2f * u),
-        cornerRadius = CornerRadius(1.05f * u),
+        topLeft = Offset(10.9f * u, 11.2f * u),
+        size = Size(2.2f * u, 5.2f * u),
+        cornerRadius = CornerRadius(1.1f * u),
         blendMode = BlendMode.Clear,
     )
     drawRoundRect(
         color = color,
-        topLeft = Offset(11.5f * u, 12f * u),
-        size = Size(1f * u, 1.8f * u),
-        cornerRadius = CornerRadius(0.5f * u),
+        topLeft = Offset(11.55f * u, 12.1f * u),
+        size = Size(0.9f * u, 1.8f * u),
+        cornerRadius = CornerRadius(0.45f * u),
     )
 }
 
@@ -215,5 +222,5 @@ private fun DrawScope.drawCamera(color: Color) {
     )
     drawCircle(color = Color.Black, radius = 4.3f * u, center = Offset(12f * u, 12.9f * u), blendMode = BlendMode.Clear)
     drawCircle(color = color, radius = 2.7f * u, center = Offset(12f * u, 12.9f * u))
-    drawCircle(color = Color.Black, radius = 1f * u, center = Offset(19.6f * u, 7.7f * u), blendMode = BlendMode.Clear)
+    drawCircle(color = Color.Black, radius = 1f * u, center = Offset(19.6f * u, 8.65f * u), blendMode = BlendMode.Clear)
 }

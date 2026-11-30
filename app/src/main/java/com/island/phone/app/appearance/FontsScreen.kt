@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -15,6 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.island.phone.app.settings.SettingsGap
 import com.island.phone.app.settings.SettingsGroup
 import com.island.phone.app.settings.SettingsPage
+import com.island.phone.app.settings.SettingsSliderRow
 import com.island.phone.core.theme.IslandTheme
 import com.island.phone.data.files.AppearanceFiles
 import com.island.phone.data.files.AppearanceFonts
@@ -24,6 +26,7 @@ import com.island.phone.ui.dialog.IosActionSheet
 import com.island.phone.ui.dialog.IosToast
 import com.island.phone.ui.dialog.SheetAction
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 @Composable
 fun FontsScreen(emoji: Boolean, onBack: () -> Unit) {
@@ -39,6 +42,7 @@ fun FontsScreen(emoji: Boolean, onBack: () -> Unit) {
     var confirm by remember { mutableStateOf<FontEntry?>(null) }
     var toastOn by remember { mutableStateOf(false) }
     var toastText by remember { mutableStateOf("") }
+    var scale by remember { mutableFloatStateOf(ap.fontScale) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -61,6 +65,25 @@ fun FontsScreen(emoji: Boolean, onBack: () -> Unit) {
             backText = "外观",
             onBack = onBack,
         ) {
+            if (!emoji) {
+                SettingsGroup {
+                    SettingsSliderRow(
+                        title = "字体大小",
+                        valueText = "${(scale * 100).roundToInt()}%",
+                        value = scale,
+                        min = 0.8f,
+                        max = 1.4f,
+                        step = 0.05f,
+                        onChange = { v ->
+                            if (v != scale) {
+                                scale = v
+                                scope.launch { store.setFontScale(v) }
+                            }
+                        },
+                    )
+                }
+                SettingsGap()
+            }
             SettingsGroup {
                 AppearanceRow(
                     title = "系统默认",

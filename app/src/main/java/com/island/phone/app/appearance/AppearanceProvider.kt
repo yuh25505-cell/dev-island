@@ -7,8 +7,10 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.text.font.createFontFamilyResolver
+import androidx.compose.ui.unit.Density
 import com.island.phone.data.files.AppearanceFonts
 import com.island.phone.data.settings.AppearanceState
 import com.island.phone.data.settings.AppearanceStore
@@ -34,8 +36,14 @@ fun AppearanceProvider(content: @Composable () -> Unit) {
         started[0] = true
         fresh
     }
+    // 字体大小：在系统字体大小的基础上再乘一个倍数，只影响文字，不影响界面大小
+    val baseDensity = LocalDensity.current
+    val density = remember(baseDensity, state.fontScale) {
+        Density(baseDensity.density, baseDensity.fontScale * state.fontScale)
+    }
     CompositionLocalProvider(
         LocalFontFamilyResolver provides resolver,
+        LocalDensity provides density,
         LocalAppearance provides state,
         content = content,
     )

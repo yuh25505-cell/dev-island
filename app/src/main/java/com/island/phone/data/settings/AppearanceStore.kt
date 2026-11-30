@@ -3,6 +3,7 @@ package com.island.phone.data.settings
 import android.content.Context
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -16,12 +17,13 @@ data class AppearanceState(
     val emojiFonts: List<FontEntry> = emptyList(),
     val fontId: String = "",
     val emojiFontId: String = "",
+    val fontScale: Float = 1f,
 ) {
     val fontPath: String get() = fonts.firstOrNull { it.id == fontId }?.path.orEmpty()
     val emojiFontPath: String get() = emojiFonts.firstOrNull { it.id == emojiFontId }?.path.orEmpty()
 }
 
-// 外观设置：桌面壁纸、桌面图标、字体、表情字体。存在 settings 同一个文件里，跟着备份和清空数据走
+// 外观设置：桌面壁纸、桌面图标、字体、表情字体、字体大小。存在 settings 同一个文件里，跟着备份和清空数据走
 class AppearanceStore(private val context: Context) {
     private val wallpaperKey = stringPreferencesKey("appearance_wallpaper")
     private val iconsKey = stringPreferencesKey("appearance_icons")
@@ -29,6 +31,7 @@ class AppearanceStore(private val context: Context) {
     private val emojiFontsKey = stringPreferencesKey("appearance_emoji_fonts")
     private val fontIdKey = stringPreferencesKey("appearance_font_id")
     private val emojiFontIdKey = stringPreferencesKey("appearance_emoji_font_id")
+    private val fontScaleKey = floatPreferencesKey("appearance_font_scale")
 
     val state: Flow<AppearanceState> = context.settingsDataStore.data.map { p ->
         AppearanceState(
@@ -38,6 +41,7 @@ class AppearanceStore(private val context: Context) {
             emojiFonts = decodeFonts(p[emojiFontsKey]),
             fontId = p[fontIdKey].orEmpty(),
             emojiFontId = p[emojiFontIdKey].orEmpty(),
+            fontScale = (p[fontScaleKey] ?: 1f).coerceIn(0.5f, 2f),
         )
     }
 
@@ -80,6 +84,12 @@ class AppearanceStore(private val context: Context) {
         val selKey = selectKey(emoji)
         context.settingsDataStore.edit { p ->
             if (id.isBlank()) p.remove(selKey) else p[selKey] = id
+        }
+    }
+
+    suspend fun setFontScale(scale: Float) {
+        context.settingsDataStore.edit { p ->
+            if (scale == 1f) p.remove(fontScaleKey) else p[fontScaleKey] = scale
         }
     }
 

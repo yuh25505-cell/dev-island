@@ -164,9 +164,9 @@ private fun DrawScope.drawTorch(color: Color) {
                 left = 7.2f * u,
                 top = 0.5f * u,
                 right = 16.8f * u,
-                bottom = 3.6f * u,
-                topLeftCornerRadius = CornerRadius(2.3f * u),
-                topRightCornerRadius = CornerRadius(2.3f * u),
+                bottom = 2.6f * u,
+                topLeftCornerRadius = CornerRadius(2.3f * u, 1.3f * u),
+                topRightCornerRadius = CornerRadius(2.3f * u, 1.3f * u),
                 bottomRightCornerRadius = CornerRadius(0.8f * u),
                 bottomLeftCornerRadius = CornerRadius(0.8f * u),
             ),
@@ -174,19 +174,19 @@ private fun DrawScope.drawTorch(color: Color) {
     }
     drawPath(lens, color)
     val body = Path().apply {
-        moveTo(8.4f * u, 4.5f * u)
-        lineTo(15.6f * u, 4.5f * u)
-        quadraticBezierTo(16.4f * u, 4.5f * u, 16.4f * u, 5.3f * u)
-        lineTo(16.4f * u, 5.8f * u)
-        cubicTo(16.4f * u, 7.2f * u, 15.4f * u, 7.4f * u, 15.4f * u, 8.8f * u)
+        moveTo(8.4f * u, 3.5f * u)
+        lineTo(15.6f * u, 3.5f * u)
+        quadraticBezierTo(16.4f * u, 3.5f * u, 16.4f * u, 4.3f * u)
+        lineTo(16.4f * u, 4.8f * u)
+        cubicTo(16.4f * u, 6.2f * u, 15.4f * u, 6.4f * u, 15.4f * u, 7.8f * u)
         lineTo(15.4f * u, 20.7f * u)
         quadraticBezierTo(15.4f * u, 23.5f * u, 12.6f * u, 23.5f * u)
         lineTo(11.4f * u, 23.5f * u)
         quadraticBezierTo(8.6f * u, 23.5f * u, 8.6f * u, 20.7f * u)
-        lineTo(8.6f * u, 8.8f * u)
-        cubicTo(8.6f * u, 7.4f * u, 7.6f * u, 7.2f * u, 7.6f * u, 5.8f * u)
-        lineTo(7.6f * u, 5.3f * u)
-        quadraticBezierTo(7.6f * u, 4.5f * u, 8.4f * u, 4.5f * u)
+        lineTo(8.6f * u, 7.8f * u)
+        cubicTo(8.6f * u, 6.4f * u, 7.6f * u, 6.2f * u, 7.6f * u, 4.8f * u)
+        lineTo(7.6f * u, 4.3f * u)
+        quadraticBezierTo(7.6f * u, 3.5f * u, 8.4f * u, 3.5f * u)
         close()
     }
     drawPath(body, color)

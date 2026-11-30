@@ -198,22 +198,22 @@ private fun DrawScope.drawTorch(color: Color) {
     )
 }
 
-// 相机：圆角机身、顶上偏左一块凸起、镜头一圈细空隙加中间圆心、右上角一个小点
+// 相机：圆角机身、顶上正中间一小块矮矮的凸起、镜头一圈细空隙加中间圆心、右上角一个小点
 private fun DrawScope.drawCamera(color: Color) {
     val u = size.width / 24f
     drawRoundRect(
         color = color,
-        topLeft = Offset(0f, 5.4f * u),
+        topLeft = Offset(0f, 4.9f * u),
         size = Size(24f * u, 16f * u),
         cornerRadius = CornerRadius(4.2f * u),
     )
     drawRoundRect(
         color = color,
-        topLeft = Offset(5.4f * u, 2.6f * u),
-        size = Size(6.8f * u, 4f * u),
-        cornerRadius = CornerRadius(1.6f * u),
+        topLeft = Offset(8.2f * u, 3.1f * u),
+        size = Size(7.6f * u, 3.6f * u),
+        cornerRadius = CornerRadius(1.4f * u),
     )
-    drawCircle(color = Color.Black, radius = 4.3f * u, center = Offset(12f * u, 13.4f * u), blendMode = BlendMode.Clear)
-    drawCircle(color = color, radius = 2.7f * u, center = Offset(12f * u, 13.4f * u))
-    drawCircle(color = Color.Black, radius = 1f * u, center = Offset(19.6f * u, 8.2f * u), blendMode = BlendMode.Clear)
+    drawCircle(color = Color.Black, radius = 4.3f * u, center = Offset(12f * u, 12.9f * u), blendMode = BlendMode.Clear)
+    drawCircle(color = color, radius = 2.7f * u, center = Offset(12f * u, 12.9f * u))
+    drawCircle(color = Color.Black, radius = 1f * u, center = Offset(19.6f * u, 7.7f * u), blendMode = BlendMode.Clear)
 }

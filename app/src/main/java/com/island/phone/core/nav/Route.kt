@@ -17,6 +17,7 @@ sealed interface Route {
     data object SystemStorage : Route
     data object Appearance : Route
     data object AppearanceWallpaper : Route
+    data object AppearanceLockWallpaper : Route
     data object AppearanceIcons : Route
     data class AppearanceFonts(val emoji: Boolean) : Route
 }

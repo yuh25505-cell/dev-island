@@ -1,5 +1,7 @@
 package com.island.phone.app.home
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.text.BasicText
@@ -29,6 +31,11 @@ import com.island.phone.ui.dialog.IosToast
 import com.island.phone.ui.dialog.SheetAction
 import kotlinx.coroutines.launch
 
+// 点一下桌面上的自定义组件，就把它的编号放在这里，下面的控制器看到后直接弹出填内容和换图片的窗口
+internal object CustomWidgetTap {
+    val request = mutableStateOf<Int?>(null)
+}
+
 // 桌面上的自定义组件：从组件库取内容，用这个组件自己填的内容和图片，脚本的存档也跟着这个组件走
 @Composable
 internal fun HomeCustomWidgetBody(item: HomeWidgetItem, editing: Boolean) {
@@ -55,6 +62,8 @@ internal fun HomeCustomWidgetBody(item: HomeWidgetItem, editing: Boolean) {
     }
     val fields = def.fieldDefaults() + inst.fields
     val images = inst.images.filterValues { it.isNotBlank() }
+    val tapSource = remember { MutableInteractionSource() }
+    // 组件里脚本自己要响应点击的地方，点击归脚本；其余地方点一下就打开编辑窗口
     CustomWidgetView(
         html = def.fullHtml(),
         css = def.css,
@@ -63,7 +72,11 @@ internal fun HomeCustomWidgetBody(item: HomeWidgetItem, editing: Boolean) {
         stateJson = inst.state,
         dark = dark,
         textColor = colors.label,
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .clickable(interactionSource = tapSource, indication = null, enabled = !editing) {
+                CustomWidgetTap.request.value = n
+            },
         interactive = !editing,
         reloadKey = ver,
         onSave = { json -> CwInstances.setState(n, json) },
@@ -96,6 +109,20 @@ internal fun HomeCustomWidgetController(
             copyN = trigger.copy
             step = 1
             onConsumed()
+        }
+    }
+
+    // 平时直接点一下组件：有可填的内容或图片就直接弹出编辑窗口，没有就不打扰
+    val tapped = CustomWidgetTap.request.value
+    LaunchedEffect(tapped) {
+        if (tapped != null) {
+            CustomWidgetTap.request.value = null
+            val tappedInst = CwInstances.get(tapped)
+            val tappedDef = if (tappedInst == null) null else CwLibrary.find(tappedInst.defId)
+            if (tappedDef != null && (tappedDef.images.isNotEmpty() || tappedDef.fields.isNotEmpty())) {
+                copyN = tapped
+                mediaOpen = true
+            }
         }
     }
 

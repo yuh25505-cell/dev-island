@@ -44,6 +44,7 @@ fun AppearanceScreen(
     onOpenFonts: () -> Unit,
     onOpenEmojiFonts: () -> Unit,
     onThemeImported: () -> Unit = {},
+    onOpenLockWallpaper: () -> Unit = {},
 ) {
     val colors = IslandTheme.colors
     val ap = LocalAppearance.current
@@ -100,6 +101,13 @@ fun AppearanceScreen(
                     glyph = SettingsGlyph.PICTURE,
                     tint = colors.green,
                     onClick = onOpenWallpaper,
+                )
+                SettingsRow(
+                    title = "锁屏壁纸",
+                    value = if (ap.lockWallpaper.isBlank()) "默认" else "已设置",
+                    glyph = SettingsGlyph.PICTURE,
+                    tint = colors.accent,
+                    onClick = onOpenLockWallpaper,
                 )
                 SettingsRow(
                     title = "图标",

@@ -14,6 +14,7 @@ import com.island.phone.app.appearance.AppearanceProvider
 import com.island.phone.app.appearance.AppearanceScreen
 import com.island.phone.app.appearance.FontsScreen
 import com.island.phone.app.appearance.IconsScreen
+import com.island.phone.app.appearance.LockWallpaperScreen
 import com.island.phone.app.appearance.WallpaperScreen
 import com.island.phone.app.boot.BootScreen
 import com.island.phone.app.home.HomeScreen
@@ -75,12 +76,14 @@ fun IslandApp(mode: ThemeMode, onModeChange: (ThemeMode) -> Unit) {
                     onModeChange = onModeChange,
                     onBack = { navigator.pop() },
                     onOpenWallpaper = { navigator.push(Route.AppearanceWallpaper) },
+                    onOpenLockWallpaper = { navigator.push(Route.AppearanceLockWallpaper) },
                     onOpenIcons = { navigator.push(Route.AppearanceIcons) },
                     onOpenFonts = { navigator.push(Route.AppearanceFonts(false)) },
                     onOpenEmojiFonts = { navigator.push(Route.AppearanceFonts(true)) },
                     onThemeImported = { homeRev += 1 },
                 )
                 Route.AppearanceWallpaper -> WallpaperScreen(onBack = { navigator.pop() })
+                Route.AppearanceLockWallpaper -> LockWallpaperScreen(onBack = { navigator.pop() })
                 Route.AppearanceIcons -> IconsScreen(onBack = { navigator.pop() })
                 is Route.AppearanceFonts -> FontsScreen(emoji = route.emoji, onBack = { navigator.pop() })
                 Route.Account -> AccountScreen(onBack = { navigator.pop() })

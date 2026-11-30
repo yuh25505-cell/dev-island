@@ -22,19 +22,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.island.phone.app.appearance.LocalAppearance
 import com.island.phone.core.theme.IslandTheme
 import com.island.phone.data.notice.LockNoticeStore
+import com.island.phone.ui.image.SourceImage
 
 @Composable
 fun LockScreen(onUnlocked: () -> Unit) {
     val colors = IslandTheme.colors
     val finish by rememberUpdatedState(onUnlocked)
     val notices by LockNoticeStore.notices.collectAsStateWithLifecycle()
+    val lockWallpaper = LocalAppearance.current.lockWallpaper
     var heightPx by remember { mutableFloatStateOf(1f) }
     var offsetY by remember { mutableFloatStateOf(0f) }
     var unlocking by remember { mutableStateOf(false) }
@@ -79,6 +83,13 @@ fun LockScreen(onUnlocked: () -> Unit) {
             .graphicsLayer { translationY = offsetY }
             .background(backdrop),
     ) {
+        // 锁屏壁纸只铺在锁屏这一页后面，没设置时还是原来的渐变底色
+        if (lockWallpaper.isNotBlank()) {
+            SourceImage(lockWallpaper, Modifier.fillMaxSize())
+            if (colors.isDark) {
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f)))
+            }
+        }
         LockClock(
             Modifier
                 .align(Alignment.TopCenter)

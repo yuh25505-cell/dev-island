@@ -1,0 +1,132 @@
+package com.island.phone.app.appearance
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.island.phone.app.settings.SettingsGap
+import com.island.phone.app.settings.SettingsGroup
+import com.island.phone.app.settings.SettingsPage
+import com.island.phone.core.theme.IslandTheme
+import com.island.phone.data.files.HomeWidgetImages
+import com.island.phone.data.settings.AppearanceStore
+import com.island.phone.ui.dialog.IosActionSheet
+import com.island.phone.ui.dialog.IosToast
+import com.island.phone.ui.dialog.SheetAction
+import com.island.phone.ui.image.SourceImage
+import kotlinx.coroutines.launch
+
+@Composable
+fun LockWallpaperScreen(onBack: () -> Unit) {
+    val colors = IslandTheme.colors
+    val context = LocalContext.current.applicationContext
+    val store = remember { AppearanceStore(context) }
+    val scope = rememberCoroutineScope()
+    val wallpaper = LocalAppearance.current.lockWallpaper
+    var resetSheet by remember { mutableStateOf(false) }
+    var toastOn by remember { mutableStateOf(false) }
+    var toastText by remember { mutableStateOf("") }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val path = HomeWidgetImages.importPicked(context, uri)
+                if (path == null) {
+                    toastText = "图片读取失败"
+                    toastOn = true
+                } else {
+                    val saved = HomeWidgetImages.commit(context, listOf(path), listOf(wallpaper))
+                    val newPath = saved.firstOrNull().orEmpty()
+                    store.setLockWallpaper(newPath)
+                    if (newPath.isBlank()) {
+                        toastText = "图片保存失败"
+                        toastOn = true
+                    }
+                }
+            }
+        }
+    }
+    val pick: () -> Unit = {
+        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
+
+    val backdrop = Brush.verticalGradient(
+        listOf(lerp(colors.background, colors.accent, 0.22f), colors.background),
+    )
+
+    Box(Modifier.fillMaxSize()) {
+        SettingsPage(title = "锁屏壁纸", largeTitle = false, backText = "外观", onBack = onBack) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 16.dp, bottom = 28.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                val shape = RoundedCornerShape(28.dp)
+                Box(
+                    Modifier
+                        .width(180.dp)
+                        .aspectRatio(9f / 19.5f)
+                        .clip(shape)
+                        .background(backdrop)
+                        .border(1.dp, colors.separator, shape),
+                ) {
+                    if (wallpaper.isNotBlank()) {
+                        SourceImage(wallpaper, Modifier.fillMaxSize())
+                        if (colors.isDark) {
+                            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f)))
+                        }
+                    }
+                }
+            }
+            SettingsGroup {
+                AppearanceRow(title = "选择壁纸", divider = false, onClick = pick)
+            }
+            if (wallpaper.isNotBlank()) {
+                SettingsGap()
+                SettingsGroup {
+                    AppearanceCenterRow(title = "恢复默认锁屏壁纸", color = colors.red, onClick = { resetSheet = true })
+                }
+            }
+        }
+
+        IosActionSheet(
+            visible = resetSheet,
+            actions = listOf(
+                SheetAction(title = "恢复默认锁屏壁纸", destructive = true) {
+                    resetSheet = false
+                    scope.launch {
+                        HomeWidgetImages.commit(context, emptyList(), listOf(wallpaper))
+                        store.setLockWallpaper("")
+                    }
+                },
+            ),
+            cancelText = "取消",
+            onDismiss = { resetSheet = false },
+        )
+
+        IosToast(visible = toastOn, text = toastText, onDismiss = { toastOn = false })
+    }
+}

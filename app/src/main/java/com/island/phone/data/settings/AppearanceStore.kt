@@ -12,6 +12,7 @@ data class FontEntry(val id: String, val name: String, val path: String)
 
 data class AppearanceState(
     val wallpaper: String = "",
+    val lockWallpaper: String = "",
     val icons: Map<String, String> = emptyMap(),
     val fonts: List<FontEntry> = emptyList(),
     val emojiFonts: List<FontEntry> = emptyList(),
@@ -23,9 +24,10 @@ data class AppearanceState(
     val emojiFontPath: String get() = emojiFonts.firstOrNull { it.id == emojiFontId }?.path.orEmpty()
 }
 
-// 外观设置：桌面壁纸、桌面图标、字体、表情字体、字体大小。存在 settings 同一个文件里，跟着备份和清空数据走
+// 外观设置：桌面壁纸、锁屏壁纸、桌面图标、字体、表情字体、字体大小。存在 settings 同一个文件里，跟着备份和清空数据走
 class AppearanceStore(private val context: Context) {
     private val wallpaperKey = stringPreferencesKey("appearance_wallpaper")
+    private val lockWallpaperKey = stringPreferencesKey("appearance_lock_wallpaper")
     private val iconsKey = stringPreferencesKey("appearance_icons")
     private val fontsKey = stringPreferencesKey("appearance_fonts")
     private val emojiFontsKey = stringPreferencesKey("appearance_emoji_fonts")
@@ -36,6 +38,7 @@ class AppearanceStore(private val context: Context) {
     val state: Flow<AppearanceState> = context.settingsDataStore.data.map { p ->
         AppearanceState(
             wallpaper = p[wallpaperKey].orEmpty(),
+            lockWallpaper = p[lockWallpaperKey].orEmpty(),
             icons = decodeIcons(p[iconsKey]),
             fonts = decodeFonts(p[fontsKey]),
             emojiFonts = decodeFonts(p[emojiFontsKey]),
@@ -48,6 +51,12 @@ class AppearanceStore(private val context: Context) {
     suspend fun setWallpaper(path: String) {
         context.settingsDataStore.edit { p ->
             if (path.isBlank()) p.remove(wallpaperKey) else p[wallpaperKey] = path
+        }
+    }
+
+    suspend fun setLockWallpaper(path: String) {
+        context.settingsDataStore.edit { p ->
+            if (path.isBlank()) p.remove(lockWallpaperKey) else p[lockWallpaperKey] = path
         }
     }
 

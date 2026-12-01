@@ -1,7 +1,13 @@
 package com.island.phone.ai.prompt
 
-// segment 是 A、B 或 C，指这个条目现在放在哪一组
-data class PromptPart(val segment: String, val title: String, val content: String) {
+// segment 是 A、B 或 C，指这个条目现在放在哪一组；isTask 表示这是任务指令（输出格式在里面）
+data class PromptPart(
+    val segment: String,
+    val title: String,
+    val content: String,
+    val moduleId: String = "",
+    val isTask: Boolean = false,
+) {
     // 标题为空（世界书）就原样拼入，不加标题
     val rendered: String get() = if (title.isBlank()) content else "=== $title ===\n$content"
 }
@@ -55,7 +61,8 @@ object PromptAssembler {
         if (module.reads && data.isEmpty()) return
         val body = listOf(explain, data).filter { it.isNotEmpty() }.joinToString("\n\n")
         if (body.isEmpty()) return
-        parts.add(PromptPart(segment, module.sendTitle, body))
+        val isTask = module.task != null || module.group == PromptGroup.C
+        parts.add(PromptPart(segment, module.sendTitle, body, module.id, isTask))
     }
 
     // 预览页用的示例内容，真正聊天时由共用读取流程给出真实内容

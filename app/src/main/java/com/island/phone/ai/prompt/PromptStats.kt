@@ -1,0 +1,41 @@
+package com.island.phone.ai.prompt
+
+// 预设页面上的字数统计和体检提示
+object PromptStats {
+
+    // 一条条目自己写的文字有多少字（字数变量按各 App 里填的展开后算，没填按空算）
+    fun moduleChars(module: PromptModule, limits: Map<String, WordLimit>): Int =
+        if (module.hasText) PromptVariables.expand(module.text, limits).trim().length else 0
+
+    // 所有开着的条目加起来
+    fun totalChars(preset: PromptPreset, limits: Map<String, WordLimit>): Int =
+        preset.modules.filter { it.enabled }.sumOf { moduleChars(it, limits) }
+
+    // 体检：只提醒，不拦。说的都是用大白话能看懂的话
+    fun check(preset: PromptPreset, task: PromptTask?, limits: Map<String, WordLimit>): List<String> {
+        val hints = ArrayList<String>()
+        val active = preset.modules.filter { m ->
+            m.enabled && (m.task == null || (task != null && m.task == task.key))
+        }
+        for (m in active) {
+            if (m.hasText && !m.reads && m.text.isBlank()) hints.add("「${m.name}」开着，但是没有内容")
+        }
+        val seen = HashMap<String, PromptModule>()
+        for (m in active) {
+            if (!m.hasText || m.text.isBlank()) continue
+            val key = m.text.trim()
+            val first = seen[key]
+            if (first == null) {
+                seen[key] = m
+            } else {
+                hints.add("「${first.name}」和「${m.name}」写的内容一模一样")
+            }
+        }
+        val parts = PromptAssembler.assemble(preset, PromptAssembler.sampleBlocks(), task, limits).parts
+        val lastTask = parts.indexOfLast { it.isTask }
+        if (lastTask >= 0 && lastTask != parts.lastIndex) {
+            hints.add("输出格式没有放在最后，模型可能不按格式回复")
+        }
+        return hints
+    }
+}

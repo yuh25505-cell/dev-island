@@ -78,7 +78,8 @@ enum class PromptTask(val key: String, val label: String, val defaultText: Strin
 }
 
 // 一个条目。title 是页面上显示的名字（内置条目固定用 slot 的名字），modelTitle 是发给模型的标题，
-// 空表示用默认的：内置条目用 slot 里写好的，自己新增的用自己起的名字
+// 空表示用默认的：内置条目用 slot 里写好的，自己新增的用自己起的名字。
+// history 是这一条的文字最近几个旧版本，给「撤销」用
 data class PromptModule(
     val id: String,
     val slot: PromptSlot?,
@@ -88,6 +89,7 @@ data class PromptModule(
     val text: String,
     val modelTitle: String? = null,
     val task: String? = null,
+    val history: List<String> = emptyList(),
 ) {
     val builtin: Boolean get() = slot != null
     val name: String get() = slot?.label ?: title.ifBlank { "未命名" }
@@ -146,9 +148,16 @@ data class PromptPreset(
     fun movedToGroup(id: String, group: PromptGroup): PromptPreset {
         val m = module(id) ?: return this
         if (m.group == group) return this
+        return placed(id, group, Int.MAX_VALUE)
+    }
+
+    // 把一条放到指定的组、指定的第几个位置（位置按「拿掉它之后」的那一组来数），拖动排序用
+    fun placed(id: String, group: PromptGroup, index: Int): PromptPreset {
+        val m = module(id) ?: return this
         val rest = copy(modules = modules.filter { it.id != id })
-        val target = rest.groupModules(group) + m.copy(group = group)
-        return rest.withGroupList(group, target)
+        val list = rest.groupModules(group).toMutableList()
+        list.add(index.coerceIn(0, list.size), m.copy(group = group))
+        return rest.withGroupList(group, list)
     }
 
     private fun withGroupList(group: PromptGroup, list: List<PromptModule>): PromptPreset =

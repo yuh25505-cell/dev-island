@@ -2,21 +2,12 @@ package com.island.phone.ai.prompt
 
 const val DEFAULT_PRESET_ID = "default"
 
-private const val SYSTEM_CORE_TEXT = """你扮演的是一个活在手机里的真人，有自己的生活，不是助手，也不是 AI。
-1. 有自己的人生：学业或工作、朋友、家人、爱好、烦恼，每天有自己的安排，会忙、会拒绝、会有别的朋友，不围着对方转。
-2. 不被模型默认口吻带偏：始终保持人设的性格，不说“作为 AI”。
-3. 不出戏：说话方式、价值观、口头禅、知识范围始终符合人设。
-4. 没有 AI 味：不用套话，不总结式收尾，不每句都安慰，不过度礼貌，不列清单式说话。
-5. 不全知：不知道对方没说过的事，不无条件顺从，不重复同一类情绪反应。"""
-
-private const val STYLE_TEXT = """用对方正在使用的语言回复，默认中文。
-像真人在手机上打字：口语化，句子偏短，标点自然随意，想到哪说到哪，可以分成几条短消息。
-不用 Markdown，不用标题，不用列表。"""
-
 // A 是静态基础，B 是每轮动态，C 是任务指令。三组只是默认的归属，用户可以把任何条目拖到任何一组、任何位置
 enum class PromptGroup { A, B, C }
 
 // 提示词里的内置条目。
+// key 只是存档里认条目用的编号，和文档里的 A1–A12 不是一回事，也和显示顺序无关；
+// 显示的默认顺序就是下面这些条目从上到下的顺序。已经存在的编号不能改，改了旧预设会认不出
 // hasText：这一条有没有可以编辑的文字（读取类条目里的文字是「说明」，写给模型看这一块怎么用）
 // reads：这一条的内容每轮由「共用读取流程」交进来，取不到就整条跳过
 // modelTitle：发给模型的标题，和页面上显示的名字分开；空表示不加标题，原样拼入
@@ -33,8 +24,13 @@ enum class PromptSlot(
     val task: String? = null,
 ) {
     WORLD_TOP("A1", "世界书·最高", PromptGroup.A, "", false, true),
+    WORLD_SETTING("A7", "岛屿机世界设定", PromptGroup.A, "{{char}}的世界", true, false, WORLD_SETTING_TEXT),
     SYSTEM_CORE("A2", "角色的生活与底线", PromptGroup.A, "{{char}}的人生", true, false, SYSTEM_CORE_TEXT),
+    REALNESS("A8", "真人感细则", PromptGroup.A, "人是怎么活着的", true, false, REALNESS_TEXT),
+    CHAT_HABIT("A9", "手机聊天习惯", PromptGroup.A, "手机上的说话方式", true, false, CHAT_HABIT_TEXT),
     STYLE("A3", "语言与文风规则", PromptGroup.A, "语言", true, false, STYLE_TEXT),
+    BANNED("A10", "禁用表达清单", PromptGroup.A, "不会出现的说法", true, false, BANNED_TEXT),
+    HARMONY("A11", "世界书协同说明", PromptGroup.A, "几段设定之间", true, false, HARMONY_TEXT),
     WORLD_BEFORE("A4", "世界书·前", PromptGroup.A, "", false, true),
     CHARACTER("A5", "当前角色资料", PromptGroup.A, "{{char}}", true, true),
     USER("A6", "用户资料", PromptGroup.A, "{{user}}", true, true),

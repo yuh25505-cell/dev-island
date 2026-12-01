@@ -6,6 +6,7 @@ import com.island.phone.ai.prompt.PromptGroup
 import com.island.phone.ai.prompt.PromptModule
 import com.island.phone.ai.prompt.PromptPreset
 import com.island.phone.ai.prompt.PromptSlot
+import com.island.phone.ai.prompt.PromptStats
 import com.island.phone.ai.prompt.PromptTask
 import org.json.JSONArray
 import org.json.JSONObject
@@ -13,12 +14,13 @@ import java.util.UUID
 
 // 预设和文件之间互相转换，存储和导入导出共用这一份
 // 新结构（schema 2）：任务指令也是条目，放在 C 组，每条带 task；旧结构里按 App 存的 tasks 读出来时自动升级成条目
+// withHistory：是否带上每条的「撤销」旧版本。本机保存要带，导出给别人不带
 internal object PromptJson {
 
     private const val SCHEMA = 2
     private const val OLD_TASK_HEAD = "=== 任务指令 ==="
 
-    fun presetToJson(p: PromptPreset): JSONObject {
+    fun presetToJson(p: PromptPreset, withHistory: Boolean = true): JSONObject {
         val modules = JSONArray()
         p.modules.forEach { m ->
             val o = JSONObject()
@@ -32,6 +34,11 @@ internal object PromptJson {
             if (modelTitle != null) o.put("modelTitle", modelTitle)
             val task = m.task
             if (task != null) o.put("task", task)
+            if (withHistory && m.history.isNotEmpty()) {
+                val history = JSONArray()
+                m.history.takeLast(PromptStats.HISTORY_MAX).forEach { history.put(it) }
+                o.put("history", history)
+            }
             modules.put(o)
         }
         return JSONObject()
@@ -50,6 +57,12 @@ internal object PromptJson {
             val group = PromptGroup.values().firstOrNull { it.name == m.optString("group") }
                 ?: slot?.group
                 ?: PromptGroup.B
+            val historyArray = m.optJSONArray("history")
+            val history = if (historyArray == null) {
+                emptyList()
+            } else {
+                (0 until historyArray.length()).map { historyArray.optString(it) }
+            }
             raw.add(
                 PromptModule(
                     id = m.optString("id").ifBlank { slot?.key ?: UUID.randomUUID().toString() },
@@ -60,6 +73,7 @@ internal object PromptJson {
                     text = if (m.has("text")) m.optString("text") else slot?.defaultText.orEmpty(),
                     modelTitle = if (m.has("modelTitle")) m.optString("modelTitle") else null,
                     task = m.optString("task").ifBlank { null },
+                    history = history,
                 ),
             )
         }

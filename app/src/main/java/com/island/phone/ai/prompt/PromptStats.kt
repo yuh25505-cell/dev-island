@@ -3,6 +3,9 @@ package com.island.phone.ai.prompt
 // 预设页面上的字数统计和体检提示
 object PromptStats {
 
+    // 每个条目的「撤销」最多留几个旧版本
+    const val HISTORY_MAX = 5
+
     // 一条条目自己写的文字有多少字（字数变量按各 App 里填的展开后算，没填按空算）
     fun moduleChars(module: PromptModule, limits: Map<String, WordLimit>): Int =
         if (module.hasText) PromptVariables.expand(module.text, limits).trim().length else 0
@@ -10,6 +13,28 @@ object PromptStats {
     // 所有开着的条目加起来
     fun totalChars(preset: PromptPreset, limits: Map<String, WordLimit>): Int =
         preset.modules.filter { it.enabled }.sumOf { moduleChars(it, limits) }
+
+    // 某一组里开着的条目加起来
+    fun groupChars(preset: PromptPreset, group: PromptGroup, limits: Map<String, WordLimit>): Int =
+        preset.groupModules(group).filter { it.enabled }.sumOf { moduleChars(it, limits) }
+
+    // 这套预设用在哪：看开着的条目里有哪些 App 的任务指令，没有就是通用
+    fun purpose(preset: PromptPreset): String {
+        val labels = LinkedHashSet<String>()
+        for (m in preset.modules) {
+            if (!m.enabled) continue
+            val key = m.task ?: continue
+            labels.add(
+                when (key) {
+                    "chat", "group" -> "线上聊天"
+                    "encounter" -> "线下相遇"
+                    "dream" -> "栖迟"
+                    else -> PromptTask.fromKey(key)?.label ?: key
+                },
+            )
+        }
+        return if (labels.isEmpty()) "通用" else labels.joinToString("、")
+    }
 
     // 体检：只提醒，不拦。说的都是用大白话能看懂的话
     fun check(preset: PromptPreset, task: PromptTask?, limits: Map<String, WordLimit>): List<String> {

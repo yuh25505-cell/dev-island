@@ -15,7 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.island.phone.ai.prompt.PromptGroup
 import com.island.phone.ai.prompt.PromptPreset
-import com.island.phone.ai.prompt.PromptSlot
+import com.island.phone.ai.prompt.PromptTask
 import com.island.phone.app.settings.SettingsActionRow
 import com.island.phone.app.settings.SettingsGap
 import com.island.phone.app.settings.SettingsGroup
@@ -33,8 +33,14 @@ import com.island.phone.ui.dialog.IosLongTextDialog
 import com.island.phone.ui.dialog.SheetAction
 import kotlinx.coroutines.launch
 
-private fun groupLabel(group: PromptGroup): String =
-    if (group == PromptGroup.A) "静态基础" else "每轮动态"
+private fun groupLabel(group: PromptGroup): String = when (group) {
+    PromptGroup.A -> "静态基础"
+    PromptGroup.B -> "每轮动态"
+    PromptGroup.C -> "任务指令"
+}
+
+private fun taskLabel(key: String?): String =
+    if (key == null) "全部" else PromptTask.fromKey(key)?.label ?: key
 
 @Composable
 fun PromptModuleScreen(
@@ -51,8 +57,10 @@ fun PromptModuleScreen(
     val module = preset?.module(moduleId)
 
     var nameDialog by remember { mutableStateOf(false) }
+    var modelTitleDialog by remember { mutableStateOf(false) }
     var textDialog by remember { mutableStateOf(false) }
     var groupSheet by remember { mutableStateOf(false) }
+    var taskSheet by remember { mutableStateOf(false) }
     var deleteSheet by remember { mutableStateOf(false) }
 
     val save: (PromptPreset) -> Unit = { scope.launch { store.save(it) } }
@@ -77,34 +85,39 @@ fun PromptModuleScreen(
                     if (custom) {
                         SettingsRow(title = "名称", value = shortText(module.name, 12)) { nameDialog = true }
                     }
+                    if (!module.rawBlock) {
+                        SettingsRow(
+                            title = "发给模型的标题",
+                            value = shortText(module.sendTitle, 10),
+                        ) { modelTitleDialog = true }
+                    }
                     if (module.hasText) {
                         SettingsRow(
-                            title = "内容",
+                            title = if (module.reads) "说明" else "内容",
                             value = if (module.text.isBlank()) "未填写" else shortText(module.text.replace("\n", " "), 10),
-                            divider = custom,
                         ) { textDialog = true }
-                    } else {
-                        SettingsValueRow(title = "内容", value = "自动生成", divider = custom)
+                    }
+                    if (module.reads) {
+                        SettingsValueRow(title = "内容", value = "自动生成")
                     }
                     if (custom) {
-                        SettingsRow(title = "位置", value = groupLabel(module.group), divider = false) {
-                            groupSheet = true
-                        }
+                        SettingsRow(title = "用于", value = taskLabel(module.task)) { taskSheet = true }
+                    }
+                    SettingsRow(title = "位置", value = groupLabel(module.group), divider = false) {
+                        groupSheet = true
                     }
                 }
-                if (module.slot != PromptSlot.WORLD_TOP) {
-                    SettingsGap()
-                    SettingsGroup {
-                        SettingsActionRow(
-                            title = "上移",
-                            enabled = preset.canMove(module.id, -1),
-                            divider = true,
-                        ) { save(preset.moved(module.id, -1)) }
-                        SettingsActionRow(
-                            title = "下移",
-                            enabled = preset.canMove(module.id, 1),
-                        ) { save(preset.moved(module.id, 1)) }
-                    }
+                SettingsGap()
+                SettingsGroup {
+                    SettingsActionRow(
+                        title = "上移",
+                        enabled = preset.canMove(module.id, -1),
+                        divider = true,
+                    ) { save(preset.moved(module.id, -1)) }
+                    SettingsActionRow(
+                        title = "下移",
+                        enabled = preset.canMove(module.id, 1),
+                    ) { save(preset.moved(module.id, 1)) }
                 }
                 if (custom) {
                     SettingsGap()
@@ -125,6 +138,23 @@ fun PromptModuleScreen(
             },
             cancelText = "取消",
             onDismiss = { groupSheet = false },
+        )
+
+        IosActionSheet(
+            visible = taskSheet,
+            actions = listOf(
+                SheetAction(title = "全部", selected = module?.task == null) {
+                    taskSheet = false
+                    if (preset != null && module != null) save(preset.withModule(module.copy(task = null)))
+                },
+            ) + PromptTask.values().map { t ->
+                SheetAction(title = t.label, selected = module?.task == t.key) {
+                    taskSheet = false
+                    if (preset != null && module != null) save(preset.withModule(module.copy(task = t.key)))
+                }
+            },
+            cancelText = "取消",
+            onDismiss = { taskSheet = false },
         )
 
         IosActionSheet(
@@ -153,6 +183,25 @@ fun PromptModuleScreen(
                 nameDialog = false
             },
             onDismiss = { nameDialog = false },
+        )
+
+        IosFormDialog(
+            visible = modelTitleDialog,
+            title = "发给模型的标题",
+            fields = listOf(FormField(label = "标题", maxLength = 40)),
+            values = listOf(module?.sendTitle.orEmpty()),
+            saveText = "保存",
+            cancelText = "取消",
+            onSave = { v ->
+                val text = v.firstOrNull().orEmpty().trim()
+                if (preset != null && module != null) {
+                    // 留空或和默认的一样，就回到默认
+                    val value = if (text.isEmpty() || text == module.defaultSendTitle) null else text
+                    save(preset.withModule(module.copy(modelTitle = value)))
+                }
+                modelTitleDialog = false
+            },
+            onDismiss = { modelTitleDialog = false },
         )
 
         IosLongTextDialog(

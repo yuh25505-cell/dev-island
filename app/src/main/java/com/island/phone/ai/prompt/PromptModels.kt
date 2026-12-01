@@ -63,6 +63,23 @@ enum class PromptSlot(
 
     // 任务指令·主动发消息（只在主动发消息任务里拼，输出格式写在同一条里）
     CHAT_ACTIVE("C14", "主动发消息", PromptGroup.C, "这一次", true, false, C_ACTIVE_TEXT, task = "chat_active"),
+
+    // 任务指令·相遇（只在相遇任务里拼）。四种文风四选一，默认只开「跟随场景」
+    ENC_SCENE("C15", "相遇·场景说明", PromptGroup.C, "这一次", true, false, C_ENC_SCENE_TEXT, task = "encounter"),
+    ENC_STYLE_A("C16", "相遇·文风·第一人称体验", PromptGroup.C, "这一场怎么写", true, false, C_ENC_STYLE_A_TEXT, defaultEnabled = false, task = "encounter"),
+    ENC_STYLE_B("C17", "相遇·文风·第一人称面对面", PromptGroup.C, "这一场怎么写", true, false, C_ENC_STYLE_B_TEXT, defaultEnabled = false, task = "encounter"),
+    ENC_STYLE_C("C18", "相遇·文风·第三人称旁白", PromptGroup.C, "这一场怎么写", true, false, C_ENC_STYLE_C_TEXT, defaultEnabled = false, task = "encounter"),
+    ENC_STYLE_D("C19", "相遇·文风·跟随场景", PromptGroup.C, "这一场怎么写", true, false, C_ENC_STYLE_D_TEXT, task = "encounter"),
+    ENC_LENGTH("C20", "相遇·篇幅与节奏", PromptGroup.C, "篇幅与节奏", true, false, C_ENC_LENGTH_TEXT, task = "encounter"),
+    ENC_ACTION("C21", "相遇·动作与对话", PromptGroup.C, "动作与对话", true, false, C_ENC_ACTION_TEXT, task = "encounter"),
+    ENC_NOT_USER("C22", "相遇·不替用户行动", PromptGroup.C, "不替{{user}}行动", true, false, C_ENC_NOT_USER_TEXT, task = "encounter"),
+    ENC_CONTINUITY("C23", "相遇·场景与时间连贯", PromptGroup.C, "场景与时间", true, false, C_ENC_CONTINUITY_TEXT, task = "encounter"),
+    ENC_INFER("C24", "相遇·从经历推言行", PromptGroup.C, "{{char}}会怎么做", true, false, C_ENC_INFER_TEXT, task = "encounter"),
+    ENC_EXAMPLES("C25", "相遇·正反例", PromptGroup.C, "对照", true, false, C_ENC_EXAMPLES_TEXT, task = "encounter"),
+    ENC_FORMAT("C26", "相遇·输出格式", PromptGroup.C, "输出格式", true, false, C_ENC_FORMAT_TEXT, task = "encounter"),
+
+    // 任务指令·相遇记忆总结（相遇结束后单独发的一次请求，输出格式写在同一条里）
+    ENC_SUMMARY("C27", "相遇记忆总结", PromptGroup.C, "这一次", true, false, C_ENC_SUMMARY_TEXT, task = "encounter_summary"),
     ;
 
     // 世界书这类：不加标题，也没有说明，读到什么就原样拼入
@@ -79,6 +96,7 @@ enum class PromptTask(val key: String, val label: String, val defaultText: Strin
     GROUP("group", "群聊"),
     CHAT_ACTIVE("chat_active", "主动发消息"),
     ENCOUNTER("encounter", "相遇"),
+    ENCOUNTER_SUMMARY("encounter_summary", "相遇记忆总结"),
     CALENDAR("calendar", "日历"),
     YEARBOOK("yearbook", "屿年"),
     FORUM("forum", "论坛"),

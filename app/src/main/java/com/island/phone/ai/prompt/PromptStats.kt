@@ -6,6 +6,14 @@ object PromptStats {
     // 每个条目的「撤销」最多留几个旧版本
     const val HISTORY_MAX = 5
 
+    // 相遇的四种文风，四选一，开了不止一种时体检提醒
+    private val ENCOUNTER_STYLES = setOf(
+        PromptSlot.ENC_STYLE_A,
+        PromptSlot.ENC_STYLE_B,
+        PromptSlot.ENC_STYLE_C,
+        PromptSlot.ENC_STYLE_D,
+    )
+
     // 一条条目自己写的文字有多少字（字数变量按各 App 里填的展开后算，没填按空算）
     // 模型微调里有好几段、每次只发一段，按最长的那一段算
     fun moduleChars(module: PromptModule, limits: Map<String, WordLimit>): Int {
@@ -32,7 +40,7 @@ object PromptStats {
             labels.add(
                 when (key) {
                     "chat", "group", "chat_active" -> "线上聊天"
-                    "encounter" -> "线下相遇"
+                    "encounter", "encounter_summary" -> "线下相遇"
                     "dream" -> "栖迟"
                     else -> PromptTask.fromKey(key)?.label ?: key
                 },
@@ -60,6 +68,9 @@ object PromptStats {
             } else {
                 hints.add("「${first.name}」和「${m.name}」写的内容一模一样")
             }
+        }
+        if (active.count { it.slot in ENCOUNTER_STYLES } > 1) {
+            hints.add("相遇的文风开了不止一种，模型可能写乱，建议只留一种")
         }
         val parts = PromptAssembler.assemble(preset, PromptAssembler.sampleBlocks(), task, limits).parts
         val lastTask = parts.indexOfLast { it.isTask }

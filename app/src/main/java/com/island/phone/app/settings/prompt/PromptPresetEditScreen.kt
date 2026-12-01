@@ -2,8 +2,6 @@ package com.island.phone.app.settings.prompt
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -22,7 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -73,7 +70,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
-// 一套预设的唯一页面：条目 / 预览同页切换，编辑是弹出的卡片面板，所有操作都在这一层完成
+// 一套预设的唯一页面：条目 / 预览同页切换，编辑是屏幕居中的弹窗，所有操作都在这一层完成
 @Composable
 fun PromptPresetEditScreen(
     id: String,
@@ -109,8 +106,6 @@ fun PromptPresetEditScreen(
 
     LaunchedEffect(tab) { scroll.scrollTo(0) }
 
-    val bgScale by animateFloatAsState(if (editingId != null) 0.94f else 1f, tween(300), label = "bg")
-
     val exportPick = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json"),
     ) { uri ->
@@ -129,16 +124,7 @@ fun PromptPresetEditScreen(
     }
 
     Box(Modifier.fillMaxSize().background(colors.groupedBackground)) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    scaleX = bgScale
-                    scaleY = bgScale
-                    clip = bgScale < 0.999f
-                    shape = RoundedCornerShape(12.dp)
-                },
-        ) {
+        Box(Modifier.fillMaxSize()) {
             Column(
                 Modifier
                     .fillMaxSize()
@@ -288,7 +274,7 @@ fun PromptPresetEditScreen(
     }
 }
 
-// 新增一条自己的条目，放在那一组的最后，马上打开编辑面板
+// 新增一条自己的条目，放在那一组的最后，马上打开编辑弹窗
 private fun addModule(
     scope: kotlinx.coroutines.CoroutineScope,
     store: PromptStore,

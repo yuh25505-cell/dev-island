@@ -11,9 +11,6 @@ sealed interface Route {
     data class ApiModelPick(val kindKey: String) : Route
     data object PromptPresets : Route
     data class PromptPresetEdit(val id: String) : Route
-    data class PromptSection(val presetId: String, val section: String) : Route
-    data class PromptModuleEdit(val presetId: String, val moduleId: String) : Route
-    data class PromptPreview(val presetId: String) : Route
     data object SystemSettings : Route
     data object SystemNotify : Route
     data object SystemRingtone : Route

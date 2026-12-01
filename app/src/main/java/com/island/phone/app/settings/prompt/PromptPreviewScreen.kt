@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.island.phone.ai.prompt.PromptAssembler
 import com.island.phone.ai.prompt.PromptTask
+import com.island.phone.ai.prompt.WordLimit
 import com.island.phone.app.settings.SettingsGap
 import com.island.phone.app.settings.SettingsGroup
 import com.island.phone.app.settings.SettingsPage
@@ -31,6 +33,7 @@ import com.island.phone.app.settings.SettingsSwitchRow
 import com.island.phone.app.settings.api.shortText
 import com.island.phone.core.theme.IslandTheme
 import com.island.phone.data.settings.PromptStore
+import com.island.phone.data.settings.WordCountStore
 import com.island.phone.ui.dialog.IosActionSheet
 import com.island.phone.ui.dialog.SheetAction
 
@@ -42,7 +45,9 @@ fun PromptPreviewScreen(
     val colors = IslandTheme.colors
     val context = LocalContext.current.applicationContext
     val store = remember { PromptStore(context) }
+    val wordStore = remember { WordCountStore(context) }
     val presets by rememberPromptPresets(store)
+    val wordLimits by wordStore.limits.collectAsState(initial = emptyMap<String, WordLimit>())
     val preset = presets.firstOrNull { it.id == presetId }
 
     var sample by remember { mutableStateOf(true) }
@@ -51,7 +56,7 @@ fun PromptPreviewScreen(
 
     val shown = if (preset != null) {
         val blocks = if (sample) PromptAssembler.sampleBlocks() else emptyMap()
-        PromptAssembler.assemble(preset, blocks, task).text.ifBlank { "空" }
+        PromptAssembler.assemble(preset, blocks, task, wordLimits).text.ifBlank { "空" }
     } else {
         ""
     }

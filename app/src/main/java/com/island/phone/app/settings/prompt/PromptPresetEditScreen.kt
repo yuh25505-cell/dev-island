@@ -18,7 +18,6 @@ import androidx.compose.ui.unit.dp
 import com.island.phone.ai.prompt.DEFAULT_PRESET_ID
 import com.island.phone.ai.prompt.PromptDefaults
 import com.island.phone.ai.prompt.PromptGroup
-import com.island.phone.ai.prompt.PromptTask
 import com.island.phone.app.settings.SettingsActionRow
 import com.island.phone.app.settings.SettingsGap
 import com.island.phone.app.settings.SettingsGroup
@@ -91,9 +90,7 @@ fun PromptPresetEditScreen(
             if (preset != null) {
                 val groupA = preset.groupModules(PromptGroup.A)
                 val groupB = preset.groupModules(PromptGroup.B)
-                val taskFilled = PromptTask.values().count {
-                    (preset.tasks[it.key] ?: it.defaultText).isNotBlank()
-                }
+                val groupC = preset.groupModules(PromptGroup.C)
                 SettingsGroup {
                     SettingsRow(title = "名称", value = shortText(preset.displayName, 12), divider = false) {
                         nameDialog = true
@@ -110,8 +107,8 @@ fun PromptPresetEditScreen(
                         value = "${groupB.count { it.enabled }}/${groupB.size}",
                     ) { onOpenSection("B") }
                     SettingsRow(
-                        title = "任务预设",
-                        value = "$taskFilled/${PromptTask.values().size}",
+                        title = "任务指令",
+                        value = "${groupC.count { it.enabled }}/${groupC.size}",
                         divider = false,
                     ) { onOpenSection("C") }
                 }

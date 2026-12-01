@@ -21,6 +21,7 @@ data class AssembledPrompt(val parts: List<PromptPart>) {
 // wordLimits 是各 App 设置里填的字数，按 WordVar.id 给，没填的不用传
 // context 是这一次的角色名、用户名、是不是群聊；不传（预览页）就不换名字，{{char}} 原样留着
 // family 是用户选的模型属于哪一家，「模型微调」按它挑一段；不传就用「通用」那一段
+// stickers 是这一次可以发的表情包清单和识图开没开；聊天、群聊、主动发消息要传，没有表情包就不传，相关的句子会自动消失
 object PromptAssembler {
     // 任务指令发给模型的默认标题
     const val TASK_TITLE = "这一次"
@@ -32,6 +33,7 @@ object PromptAssembler {
         wordLimits: Map<String, WordLimit> = emptyMap(),
         context: PromptContext? = null,
         family: ModelFamily? = null,
+        stickers: StickerSet = StickerSet.NONE,
     ): AssembledPrompt {
         val parts = ArrayList<PromptPart>()
         val use = family ?: ModelFamily.GENERIC
@@ -40,7 +42,7 @@ object PromptAssembler {
                 if (!matchesTask(m, task)) continue
                 // 兜底：某一条出了问题，只跳过这一条，其余照常拼，不会整条提示词发不出去
                 try {
-                    addModule(parts, group.name, m, blocks, wordLimits, context, use)
+                    addModule(parts, group.name, m, blocks, wordLimits, context, use, stickers)
                 } catch (e: Exception) {
                     continue
                 }
@@ -63,13 +65,14 @@ object PromptAssembler {
         wordLimits: Map<String, WordLimit>,
         context: PromptContext?,
         family: ModelFamily,
+        stickers: StickerSet,
     ) {
         if (!module.enabled) return
         val slot = module.slot
         // 模型微调：整条里有好几段，只挑当前模型的那一段
         val source = if (slot == PromptSlot.MODEL_TUNE) ModelTuning.pick(module.text, family) else module.text
         // 说明（或自己写的内容）在前，读取来的内容在后
-        var explain = if (module.hasText) PromptVariables.expand(source, wordLimits).trim() else ""
+        var explain = if (module.hasText) PromptVariables.expand(source, wordLimits, stickers).trim() else ""
         var data = if (module.reads && slot != null) blocks[slot].orEmpty().trim() else ""
         // 读取类取不到内容，说明和内容整块一起跳过
         if (module.reads && data.isEmpty()) return
@@ -89,4 +92,7 @@ object PromptAssembler {
     // 预览页用的示例内容，真正聊天时由共用读取流程给出真实内容
     fun sampleBlocks(): Map<PromptSlot, String> =
         PromptSlot.values().filter { it.reads }.associateWith { "（示例）${it.label}的内容" }
+
+    // 预览页用的示例表情包，只放一张，预览每次刷新看到的例子才不会变来变去
+    fun sampleStickers(): StickerSet = StickerSet(listOf(StickerInfo("开心")), false)
 }

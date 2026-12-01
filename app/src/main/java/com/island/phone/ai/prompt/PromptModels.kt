@@ -43,6 +43,26 @@ enum class PromptSlot(
     LINKS("B6", "联动区块", PromptGroup.B, "最近", true, true, B_LINKS_TEXT),
     PLANS("B7", "计划与提醒", PromptGroup.B, "约好的事", true, true, B_PLANS_TEXT),
     WORLD_AFTER("B8", "世界书·后", PromptGroup.B, "", false, true),
+
+    // 任务指令·私聊（只在聊天任务里拼）。输出格式放在这一组的最后
+    CHAT_SCENE("C1", "聊天·场景说明", PromptGroup.C, "这一次", true, false, C_CHAT_SCENE_TEXT, task = "chat"),
+    CHAT_READ("C2", "聊天·读聊天记录", PromptGroup.C, "怎么看聊天记录", true, false, C_CHAT_READ_TEXT, task = "chat"),
+    CHAT_TYPES("C3", "聊天·消息类型怎么写", PromptGroup.C, "每种消息怎么发", true, false, C_CHAT_TYPES_TEXT, task = "chat"),
+    CHAT_SILENT("C4", "聊天·看了不回", PromptGroup.C, "看了不回", true, false, C_CHAT_SILENT_TEXT, task = "chat"),
+    CHAT_EXAMPLES("C5", "聊天·正反例", PromptGroup.C, "对照", true, false, C_CHAT_EXAMPLES_TEXT, task = "chat"),
+    CHAT_CHECK("C6", "聊天·发送前检查", PromptGroup.C, "发出去之前", true, false, C_CHAT_CHECK_TEXT, task = "chat"),
+    CHAT_FORMAT("C7", "聊天·输出格式", PromptGroup.C, "输出格式", true, false, C_CHAT_FORMAT_TEXT, task = "chat"),
+
+    // 任务指令·群聊（只在群聊任务里拼）
+    GROUP_SCENE("C8", "群聊·场景说明", PromptGroup.C, "这一次", true, false, C_GROUP_SCENE_TEXT, task = "group"),
+    GROUP_READ("C9", "群聊·读群聊记录", PromptGroup.C, "怎么看群聊记录", true, false, C_GROUP_READ_TEXT, task = "group"),
+    GROUP_RULES("C10", "群聊·发言规则", PromptGroup.C, "群里怎么说话", true, false, C_GROUP_RULES_TEXT, task = "group"),
+    GROUP_EXAMPLES("C11", "群聊·正反例", PromptGroup.C, "对照", true, false, C_GROUP_EXAMPLES_TEXT, task = "group"),
+    GROUP_CHECK("C12", "群聊·发送前检查", PromptGroup.C, "发出去之前", true, false, C_GROUP_CHECK_TEXT, task = "group"),
+    GROUP_FORMAT("C13", "群聊·输出格式", PromptGroup.C, "输出格式", true, false, C_GROUP_FORMAT_TEXT, task = "group"),
+
+    // 任务指令·主动发消息（只在主动发消息任务里拼，输出格式写在同一条里）
+    CHAT_ACTIVE("C14", "主动发消息", PromptGroup.C, "这一次", true, false, C_ACTIVE_TEXT, task = "chat_active"),
     ;
 
     // 世界书这类：不加标题，也没有说明，读到什么就原样拼入
@@ -57,6 +77,7 @@ enum class PromptSlot(
 enum class PromptTask(val key: String, val label: String, val defaultText: String = "") {
     CHAT("chat", "聊天"),
     GROUP("group", "群聊"),
+    CHAT_ACTIVE("chat_active", "主动发消息"),
     ENCOUNTER("encounter", "相遇"),
     CALENDAR("calendar", "日历"),
     YEARBOOK("yearbook", "屿年"),

@@ -27,6 +27,7 @@ import com.island.phone.ai.prompt.PromptAssembler
 import com.island.phone.ai.prompt.PromptPreset
 import com.island.phone.ai.prompt.PromptStats
 import com.island.phone.ai.prompt.PromptTask
+import com.island.phone.ai.prompt.StickerSet
 import com.island.phone.ai.prompt.WordLimit
 import com.island.phone.app.settings.SettingsGap
 import com.island.phone.app.settings.SettingsGroup
@@ -48,7 +49,8 @@ fun PromptPreviewView(
 ) {
     val colors = IslandTheme.colors
     val blocks = if (sample) PromptAssembler.sampleBlocks() else emptyMap()
-    val assembled = PromptAssembler.assemble(preset, blocks, task, limits)
+    val stickers = if (sample) PromptAssembler.sampleStickers() else StickerSet.NONE
+    val assembled = PromptAssembler.assemble(preset, blocks, task, limits, stickers = stickers)
     val hints = PromptStats.check(preset, task, limits)
 
     Spacer(Modifier.height(4.dp))

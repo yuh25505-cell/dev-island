@@ -31,7 +31,7 @@ object PromptStats {
             val key = m.task ?: continue
             labels.add(
                 when (key) {
-                    "chat", "group" -> "线上聊天"
+                    "chat", "group", "chat_active" -> "线上聊天"
                     "encounter" -> "线下相遇"
                     "dream" -> "栖迟"
                     else -> PromptTask.fromKey(key)?.label ?: key

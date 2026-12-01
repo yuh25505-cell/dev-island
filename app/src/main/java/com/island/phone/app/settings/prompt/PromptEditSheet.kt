@@ -1,5 +1,12 @@
 package com.island.phone.app.settings.prompt
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -7,17 +14,26 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,9 +42,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -41,16 +57,7 @@ import com.island.phone.ai.prompt.PromptPreset
 import com.island.phone.ai.prompt.PromptStats
 import com.island.phone.ai.prompt.PromptTask
 import com.island.phone.ai.prompt.WordVar
-import com.island.phone.app.settings.SettingsActionRow
-import com.island.phone.app.settings.SettingsGroup
-import com.island.phone.app.settings.SettingsRow
-import com.island.phone.app.settings.SettingsValueRow
 import com.island.phone.core.theme.IslandTheme
-import com.island.phone.ui.dialog.IosActionSheet
-import com.island.phone.ui.dialog.IosSheet
-import com.island.phone.ui.dialog.IosSheetState
-import com.island.phone.ui.dialog.SheetAction
-import com.island.phone.ui.dialog.rememberIosSheetState
 
 private const val TEXT_MAX = 8000
 
@@ -109,11 +116,8 @@ private class EditDraft(module: PromptModule) {
     }
 }
 
-private fun taskLabel(key: String?): String =
-    if (key == null) "全部" else PromptTask.fromKey(key)?.label ?: key
-
-// 点一行条目弹出的编辑面板（苹果样式底部卡片页）。moduleId 为空就是关着
-// 收起面板（点「完成」、下拉、返回）都会自动保存改动
+// 点一行条目弹出的编辑弹窗（苹果样式，屏幕居中）。moduleId 为空就是关着
+// 收起弹窗（点「完成」、点空白处、返回）都会自动保存改动
 @Composable
 fun PromptEditSheet(
     preset: PromptPreset,
@@ -122,19 +126,18 @@ fun PromptEditSheet(
     onClose: () -> Unit,
 ) {
     val colors = IslandTheme.colors
+    val focus = LocalFocusManager.current
     val holder = remember { intArrayOf(0) }
     val session = remember(moduleId) { if (moduleId != null) ++holder[0] else holder[0] }
     val last = remember { arrayOfNulls<String>(1) }
     if (moduleId != null) last[0] = moduleId
     val module = last[0]?.let { preset.module(it) }
     val visible = moduleId != null && module != null
-    val sheetState = rememberIosSheetState()
-    var taskSheet by remember { mutableStateOf(false) }
-    var deleteSheet by remember { mutableStateOf(false) }
 
     val draft = if (module != null) remember(session, module.id) { EditDraft(module) } else null
 
     val saveAndClose: () -> Unit = {
+        focus.clearFocus()
         if (module != null && draft != null) {
             val updated = draft.build(module)
             if (updated != module) onSave(preset.withModule(updated))
@@ -142,83 +145,124 @@ fun PromptEditSheet(
         onClose()
     }
 
-    IosSheet(
-        visible = visible,
-        onDismiss = saveAndClose,
-        state = sheetState,
-        header = {
-            Row(
-                Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+    BackHandler(enabled = visible, onBack = saveAndClose)
+
+    Box(Modifier.fillMaxSize()) {
+        AnimatedVisibility(
+            visible = visible,
+            enter = fadeIn(tween(250)),
+            exit = fadeOut(tween(200)),
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(colors.scrim)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = saveAndClose,
+                    ),
+            )
+        }
+
+        BoxWithConstraints(
+            Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding(),
+            contentAlignment = Alignment.Center,
+        ) {
+            val bodyMax = (maxHeight - 130.dp).coerceAtLeast(160.dp)
+            AnimatedVisibility(
+                visible = visible,
+                enter = fadeIn(tween(250)) + scaleIn(tween(250), initialScale = 1.1f),
+                exit = fadeOut(tween(200)) + scaleOut(tween(200), targetScale = 0.96f),
             ) {
-                SheetTextButton(
-                    text = "撤销",
-                    enabled = draft?.canUndo == true,
-                    bold = false,
-                ) { draft?.undo() }
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    BasicText(
-                        text = module?.name.orEmpty(),
-                        maxLines = 1,
-                        style = TextStyle(
-                            color = colors.label,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.SemiBold,
+                Column(
+                    Modifier
+                        .padding(horizontal = 20.dp)
+                        .widthIn(max = 400.dp)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(colors.secondaryBackground)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {},
                         ),
-                    )
+                ) {
+                    Box(
+                        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 14.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BasicText(
+                            text = module?.name.orEmpty(),
+                            maxLines = 1,
+                            style = TextStyle(
+                                color = colors.label,
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                textAlign = TextAlign.Center,
+                            ),
+                        )
+                    }
+
+                    Column(
+                        Modifier
+                            .heightIn(max = bodyMax)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        if (module != null && draft != null) {
+                            EditBody(
+                                module = module,
+                                draft = draft,
+                                onTask = { key ->
+                                    onSave(preset.withModule(module.copy(task = key)))
+                                },
+                                onDelete = {
+                                    onSave(preset.withoutModule(module.id))
+                                    onClose()
+                                },
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(4.dp))
+                    DialogDivider()
+                    Row(Modifier.fillMaxWidth().height(48.dp)) {
+                        DialogButton(
+                            text = "撤销",
+                            enabled = draft?.canUndo == true,
+                            bold = false,
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        ) { draft?.undo() }
+                        Box(Modifier.width(0.5.dp).fillMaxHeight().background(colors.separator))
+                        DialogButton(
+                            text = "完成",
+                            enabled = true,
+                            bold = true,
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            onClick = saveAndClose,
+                        )
+                    }
                 }
-                SheetTextButton(text = "完成", enabled = true, bold = true, onClick = saveAndClose)
             }
-        },
-    ) {
-        if (module != null && draft != null) {
-            EditBody(module, draft, sheetState, onTask = { taskSheet = true }, onDelete = { deleteSheet = true })
         }
     }
-
-    IosActionSheet(
-        visible = taskSheet,
-        actions = listOf(
-            SheetAction(title = "全部", selected = module?.task == null) {
-                taskSheet = false
-                if (module != null) onSave(preset.withModule(module.copy(task = null)))
-            },
-        ) + PromptTask.values().map { t ->
-            SheetAction(title = t.label, selected = module?.task == t.key) {
-                taskSheet = false
-                if (module != null) onSave(preset.withModule(module.copy(task = t.key)))
-            }
-        },
-        cancelText = "取消",
-        onDismiss = { taskSheet = false },
-    )
-
-    IosActionSheet(
-        visible = deleteSheet,
-        actions = listOf(
-            SheetAction(title = "删除条目", destructive = true) {
-                deleteSheet = false
-                if (module != null) onSave(preset.withoutModule(module.id))
-                onClose()
-            },
-        ),
-        cancelText = "取消",
-        onDismiss = { deleteSheet = false },
-    )
 }
 
 @Composable
 private fun EditBody(
     module: PromptModule,
     draft: EditDraft,
-    sheetState: IosSheetState,
-    onTask: () -> Unit,
+    onTask: (String?) -> Unit,
     onDelete: () -> Unit,
 ) {
     val colors = IslandTheme.colors
     val custom = !module.builtin
+    var confirmDelete by remember { mutableStateOf(false) }
 
-    Spacer(Modifier.height(8.dp))
     if (custom || !module.rawBlock) {
         FieldCard {
             if (custom) {
@@ -232,7 +276,7 @@ private fun EditBody(
                 }
             }
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(16.dp))
     }
 
     if (module.hasText) {
@@ -252,9 +296,9 @@ private fun EditBody(
             Modifier
                 .padding(horizontal = 16.dp)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(colors.groupedCard)
-                .heightIn(min = 200.dp),
+                .clip(RoundedCornerShape(10.dp))
+                .background(colors.tertiaryBackground)
+                .heightIn(min = 160.dp),
         ) {
             BasicTextField(
                 value = draft.text,
@@ -263,44 +307,71 @@ private fun EditBody(
                 cursorBrush = SolidColor(colors.accent),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 200.dp)
-                    .padding(14.dp)
-                    .onFocusChanged { if (it.isFocused) sheetState.expand() },
+                    .heightIn(min = 160.dp)
+                    .padding(12.dp),
             )
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
         Row(
             Modifier
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            InsertChip("角色名") { draft.insert("{{char}}") }
-            InsertChip("我的名字") { draft.insert("{{user}}") }
+            Chip("角色名", false) { draft.insert("{{char}}") }
+            Chip("我的名字", false) { draft.insert("{{user}}") }
             WordVar.values().forEach { v ->
-                InsertChip(v.token) { draft.insert("{{" + v.token + "}}") }
+                Chip(v.token, false) { draft.insert("{{" + v.token + "}}") }
             }
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(16.dp))
     }
 
     if (module.reads) {
-        SettingsGroup {
-            SettingsValueRow(title = "内容", value = "自动生成", divider = false)
+        FieldCard {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BasicText(
+                    text = "内容",
+                    modifier = Modifier.weight(1f),
+                    style = TextStyle(color = colors.label, fontSize = 17.sp),
+                )
+                BasicText(
+                    text = "自动生成",
+                    style = TextStyle(color = colors.secondaryLabel, fontSize = 17.sp),
+                )
+            }
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(16.dp))
     }
 
     if (custom) {
-        SettingsGroup {
-            SettingsRow(title = "用于", value = taskLabel(module.task), divider = false) { onTask() }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 32.dp)) {
+            BasicText(
+                text = "用于",
+                style = TextStyle(color = colors.secondaryLabel, fontSize = 13.sp),
+            )
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(6.dp))
+        Row(
+            Modifier
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Chip("全部", module.task == null) { onTask(null) }
+            PromptTask.values().forEach { t ->
+                Chip(t.label, module.task == t.key) { onTask(t.key) }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
     }
 
     if (module.builtin && module.hasText) {
-        SettingsGroup {
-            SettingsActionRow(title = "恢复该条默认", color = colors.red) {
+        FieldCard {
+            ActionRow(text = "恢复该条默认", color = colors.red) {
                 val slot = module.slot
                 if (slot != null) {
                     draft.text = TextFieldValue(slot.defaultText, TextRange(slot.defaultText.length))
@@ -308,23 +379,27 @@ private fun EditBody(
                 }
             }
         }
+        Spacer(Modifier.height(16.dp))
     }
     if (custom) {
-        SettingsGroup {
-            SettingsActionRow(title = "删除条目", color = colors.red) { onDelete() }
+        FieldCard {
+            ActionRow(text = if (confirmDelete) "确认删除条目" else "删除条目", color = colors.red) {
+                if (confirmDelete) onDelete() else confirmDelete = true
+            }
         }
+        Spacer(Modifier.height(16.dp))
     }
 }
 
 @Composable
 private fun FieldCard(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     val colors = IslandTheme.colors
-    androidx.compose.foundation.layout.Column(
+    Column(
         Modifier
             .padding(horizontal = 16.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(colors.groupedCard),
+            .clip(RoundedCornerShape(10.dp))
+            .background(colors.tertiaryBackground),
         content = content,
     )
 }
@@ -362,44 +437,85 @@ private fun FieldRow(label: String, value: String, divider: Boolean, onChange: (
 }
 
 @Composable
-private fun InsertChip(text: String, onClick: () -> Unit) {
+private fun ActionRow(text: String, color: Color, onClick: () -> Unit) {
     val colors = IslandTheme.colors
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     Box(
         Modifier
-            .height(34.dp)
-            .clip(RoundedCornerShape(17.dp))
-            .background(if (pressed) colors.fill else colors.groupedCard)
-            .clickable(interactionSource = source, indication = null, onClick = onClick)
-            .padding(horizontal = 14.dp),
+            .fillMaxWidth()
+            .height(44.dp)
+            .background(if (pressed) colors.fill else Color.Transparent)
+            .clickable(interactionSource = source, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(text = text, maxLines = 1, style = TextStyle(color = colors.accent, fontSize = 15.sp))
+        BasicText(text = text, style = TextStyle(color = color, fontSize = 17.sp))
     }
 }
 
 @Composable
-private fun SheetTextButton(text: String, enabled: Boolean, bold: Boolean, onClick: () -> Unit) {
+private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
+    val colors = IslandTheme.colors
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val bg = when {
+        selected -> colors.accent.copy(alpha = 0.18f)
+        pressed -> colors.fill
+        else -> colors.tertiaryBackground
+    }
+    Box(
+        Modifier
+            .height(34.dp)
+            .clip(RoundedCornerShape(17.dp))
+            .background(bg)
+            .clickable(interactionSource = source, indication = null, onClick = onClick)
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        BasicText(
+            text = text,
+            maxLines = 1,
+            style = TextStyle(
+                color = colors.accent,
+                fontSize = 15.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            ),
+        )
+    }
+}
+
+@Composable
+private fun DialogDivider() {
+    val colors = IslandTheme.colors
+    Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.separator))
+}
+
+@Composable
+private fun DialogButton(
+    text: String,
+    enabled: Boolean,
+    bold: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
     val colors = IslandTheme.colors
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     Box(
-        Modifier
-            .heightIn(min = 44.dp)
+        modifier
+            .background(if (pressed && enabled) colors.fill else Color.Transparent)
             .clickable(
                 enabled = enabled,
                 interactionSource = source,
                 indication = null,
                 onClick = onClick,
-            )
-            .padding(horizontal = 8.dp),
+            ),
         contentAlignment = Alignment.Center,
     ) {
         BasicText(
             text = text,
             style = TextStyle(
-                color = if (!enabled) colors.accent.copy(alpha = 0.35f) else if (pressed) colors.accent.copy(alpha = 0.4f) else colors.accent,
+                color = if (enabled) colors.accent else colors.accent.copy(alpha = 0.35f),
                 fontSize = 17.sp,
                 fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal,
             ),

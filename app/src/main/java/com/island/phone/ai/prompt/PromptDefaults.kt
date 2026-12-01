@@ -9,16 +9,17 @@ object PromptDefaults {
         title = slot.label,
         enabled = slot.defaultEnabled,
         text = slot.defaultText,
+        task = slot.task,
     )
 
     fun modules(): List<PromptModule> = PromptSlot.values().map { defaultModule(it) }
 
-    fun preset(): PromptPreset = PromptPreset(DEFAULT_PRESET_ID, "默认预设", modules(), emptyMap())
+    fun preset(): PromptPreset = PromptPreset(DEFAULT_PRESET_ID, "默认预设", modules())
 
-    fun fresh(id: String, name: String): PromptPreset = PromptPreset(id, name, modules(), emptyMap())
+    fun fresh(id: String, name: String): PromptPreset = PromptPreset(id, name, modules())
 
-    // 读出来或导入的模块统一整理：去掉重复和认不出的内置位置，补上缺的内置位置，
-    // 静态基础排在前、每轮动态排在后，「世界书·最高」排最前
+    // 读出来或导入的条目统一整理：去掉重复的内置条目，补上缺的内置条目（放在它默认那一组的最后）。
+    // 内置条目所在的组和顺序按用户排的保留，不再强行改回默认位置；整体按 A、B、C 三组排好
     fun normalize(input: List<PromptModule>): List<PromptModule> {
         val seen = HashSet<PromptSlot>()
         val cleaned = ArrayList<PromptModule>()
@@ -29,15 +30,11 @@ object PromptDefaults {
                 continue
             }
             if (!seen.add(slot)) continue
-            cleaned.add(m.copy(id = slot.key, group = slot.group, title = slot.label))
+            cleaned.add(m.copy(id = slot.key, title = slot.label, task = slot.task))
         }
         for (slot in PromptSlot.values()) {
             if (slot !in seen) cleaned.add(defaultModule(slot))
         }
-        val a = cleaned.filter { it.group == PromptGroup.A }
-        val top = a.filter { it.slot == PromptSlot.WORLD_TOP }
-        val restA = a.filter { it.slot != PromptSlot.WORLD_TOP }
-        val b = cleaned.filter { it.group == PromptGroup.B }
-        return top + restA + b
+        return PromptGroup.values().flatMap { g -> cleaned.filter { it.group == g } }
     }
 }

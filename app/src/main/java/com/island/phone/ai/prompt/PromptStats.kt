@@ -41,7 +41,7 @@ object PromptStats {
                 when (key) {
                     "chat", "group", "chat_active" -> "线上聊天"
                     "encounter", "encounter_summary" -> "线下相遇"
-                    "dream" -> "栖迟"
+                    "dream", "dream_if", "dream_theater", "dream_summary" -> "栖迟"
                     else -> PromptTask.fromKey(key)?.label ?: key
                 },
             )

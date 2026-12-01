@@ -80,6 +80,19 @@ enum class PromptSlot(
 
     // 任务指令·相遇记忆总结（相遇结束后单独发的一次请求，输出格式写在同一条里）
     ENC_SUMMARY("C27", "相遇记忆总结", PromptGroup.C, "这一次", true, false, C_ENC_SUMMARY_TEXT, task = "encounter_summary"),
+
+    // 任务指令·栖迟·梦境文游（只在梦境文游任务里拼）。输出格式放在这一组的最后
+    DREAM_RULES("C28", "栖迟·文游规则", PromptGroup.C, "这一次", true, false, C_DREAM_RULES_TEXT, task = "dream"),
+    DREAM_OPENING("C29", "栖迟·开场", PromptGroup.C, "开头怎么写", true, false, C_DREAM_OPENING_TEXT, task = "dream"),
+    DREAM_OPTIONS("C30", "栖迟·选项写法", PromptGroup.C, "选项怎么写", true, false, C_DREAM_OPTIONS_TEXT, task = "dream"),
+    DREAM_ENDING("C31", "栖迟·分支与结局", PromptGroup.C, "分支与结局", true, false, C_DREAM_ENDING_TEXT, task = "dream"),
+    DREAM_PACE("C32", "栖迟·节奏与篇幅", PromptGroup.C, "节奏与篇幅", true, false, C_DREAM_PACE_TEXT, task = "dream"),
+    DREAM_FORMAT("C33", "栖迟·输出格式", PromptGroup.C, "输出格式", true, false, C_DREAM_FORMAT_TEXT, task = "dream"),
+
+    // 任务指令·栖迟·if 线番外、番外小剧场、梦境记忆总结（各自单独一次请求，输出格式写在同一条里）
+    DREAM_IF("C34", "栖迟·if线番外", PromptGroup.C, "这一次", true, false, C_DREAM_IF_TEXT, task = "dream_if"),
+    DREAM_THEATER("C35", "栖迟·番外小剧场", PromptGroup.C, "这一次", true, false, C_DREAM_THEATER_TEXT, task = "dream_theater"),
+    DREAM_SUMMARY("C36", "栖迟·梦境记忆总结", PromptGroup.C, "这一次", true, false, C_DREAM_SUMMARY_TEXT, task = "dream_summary"),
     ;
 
     // 世界书这类：不加标题，也没有说明，读到什么就原样拼入
@@ -102,7 +115,10 @@ enum class PromptTask(val key: String, val label: String, val defaultText: Strin
     FORUM("forum", "论坛"),
     NOVEL("novel", "文学城"),
     COUPLE("couple", "情侣空间"),
-    DREAM("dream", "栖迟"),
+    DREAM("dream", "栖迟·梦境文游"),
+    DREAM_IF("dream_if", "栖迟·if线番外"),
+    DREAM_THEATER("dream_theater", "栖迟·番外小剧场"),
+    DREAM_SUMMARY("dream_summary", "栖迟·梦境记忆总结"),
     DELIVERY("delivery", "美团"),
     CHECK("check", "查岗"),
     DRIVE_WAKE("drive_wake", "内在驱动·醒来"),

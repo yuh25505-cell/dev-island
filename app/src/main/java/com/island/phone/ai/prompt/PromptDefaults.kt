@@ -25,6 +25,19 @@ object PromptDefaults {
         else -> null
     }
 
+    // 这些条目以前的说明是空的，这一版才写好完整说明。
+    // 存的文字还是空、又从来没改过（没有旧版本记录），升级时补上新的说明；用户自己清空过的不动
+    private val FILLED_LATER = setOf(
+        PromptSlot.CHARACTER,
+        PromptSlot.USER,
+        PromptSlot.MEMORY,
+        PromptSlot.STATE,
+        PromptSlot.TIME,
+        PromptSlot.DRIVE,
+        PromptSlot.LINKS,
+        PromptSlot.PLANS,
+    )
+
     // 读出来或导入的条目统一整理：去掉重复的内置条目，补上缺的内置条目。
     // 缺的条目放在它默认位置的前一个条目后面（前一个也没有就放在那一组的最前面），旧预设升级后顺序也是对的。
     // 内置条目所在的组和顺序按用户排的保留，不再强行改回默认位置；整体按 A、B、C 三组排好
@@ -38,7 +51,11 @@ object PromptDefaults {
                 continue
             }
             if (!seen.add(slot)) continue
-            val text = if (m.text == legacyText(slot)) slot.defaultText else m.text
+            val text = when {
+                m.text == legacyText(slot) -> slot.defaultText
+                slot in FILLED_LATER && m.text.isBlank() && m.history.isEmpty() -> slot.defaultText
+                else -> m.text
+            }
             cleaned.add(m.copy(id = slot.key, title = slot.label, task = slot.task, text = text))
         }
         val all = PromptSlot.values()

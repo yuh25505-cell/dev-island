@@ -7,8 +7,13 @@ object PromptStats {
     const val HISTORY_MAX = 5
 
     // 一条条目自己写的文字有多少字（字数变量按各 App 里填的展开后算，没填按空算）
-    fun moduleChars(module: PromptModule, limits: Map<String, WordLimit>): Int =
-        if (module.hasText) PromptVariables.expand(module.text, limits).trim().length else 0
+    // 模型微调里有好几段、每次只发一段，按最长的那一段算
+    fun moduleChars(module: PromptModule, limits: Map<String, WordLimit>): Int {
+        if (!module.hasText) return 0
+        val expanded = PromptVariables.expand(module.text, limits)
+        if (module.slot == PromptSlot.MODEL_TUNE) return ModelTuning.longestChars(expanded)
+        return expanded.trim().length
+    }
 
     // 所有开着的条目加起来
     fun totalChars(preset: PromptPreset, limits: Map<String, WordLimit>): Int =

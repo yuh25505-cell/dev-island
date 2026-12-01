@@ -43,6 +43,16 @@ object PromptVariables {
         }
     }
 
+    // 双花括号里的名字，软件认不认识：名字替换（char、user）、字数变量、表情包变量。
+    // 预设体检用它找出用户写错的变量，写错的变量拼装时会原样发给模型
+    fun isKnownToken(name: String): Boolean {
+        val n = name.trim()
+        if (n.equals("char", ignoreCase = true) || n.equals("user", ignoreCase = true)) return true
+        if (WordVar.values().any { it.token == n }) return true
+        val full = "{{" + n + "}}"
+        return full == T_LIST || full == T_FORMAT || full == T_EXAMPLE
+    }
+
     // 把正文里的变量换成整句话。字数变量展开成空时，只剩变量的那一行整行去掉，整句消失。
     // 表情包变量（清单、格式、例子）：没有可用的表情包时，清单和格式所在的整行一起消失，例子在数组里那一项消失
     fun expand(text: String, limits: Map<String, WordLimit>, stickers: StickerSet = StickerSet.NONE): String {

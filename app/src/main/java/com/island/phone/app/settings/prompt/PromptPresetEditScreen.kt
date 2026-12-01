@@ -242,11 +242,14 @@ fun PromptPresetEditScreen(
             actions = listOf(
                 SheetAction(title = if (isDefault) "恢复默认" else "删除预设", destructive = true) {
                     confirmSheet = false
-                    if (isDefault) {
-                        scope.launch { store.save(PromptDefaults.preset()) }
-                    } else {
-                        onBack()
-                        scope.launch { store.delete(id) }
+                    scope.launch {
+                        // 先真正删掉，再退回列表；先退回的话这个页面一消失，删除动作就跟着被取消了
+                        if (isDefault) {
+                            store.save(PromptDefaults.preset())
+                        } else {
+                            store.delete(id)
+                            onBack()
+                        }
                     }
                 },
             ),

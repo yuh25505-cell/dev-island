@@ -2,7 +2,11 @@ package com.island.phone.data.db
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
+import com.island.phone.data.db.preset.MountOwner
 import com.island.phone.data.db.preset.PresetItemEntity
 import com.island.phone.data.db.preset.PresetItemSource
 import com.island.phone.data.db.preset.PresetItemTag
@@ -22,7 +26,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-// 模拟从旧版（第 1 版，只有聊天消息表）一路升级到第 3 版，再验证预设相关的表能用。
+// 模拟从旧版（第 1 版，只有聊天消息表）一路升级到第 4 版，再验证预设相关的表能用。
 // 打开数据库时 Room 会自己把迁移后的表结构和实体对一遍，对不上就会报错，所以这个测试同时检查了「迁移语句和实体一致」。
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -115,7 +119,7 @@ class PresetMigrationTest {
     @Test
     fun oldMessagesAreKeptAfterUpgrade() {
         val database = openMigrated(messageCount = 1000)
-        assertEquals(3, DB_VERSION)
+        assertEquals(4, DB_VERSION)
         val total = runBlocking { database.messageDao().countByChar(1) }
         assertEquals(1000, total)
     }
@@ -143,7 +147,7 @@ class PresetMigrationTest {
             "index_preset_items_presetId_sortOrder" to "SELECT * FROM preset_items WHERE presetId = 1 ORDER BY sortOrder",
             "index_preset_items_presetId_stableCode" to "SELECT * FROM preset_items WHERE presetId = 1 AND stableCode = 'A1'",
             "index_preset_item_versions_itemId" to "SELECT * FROM preset_item_versions WHERE itemId = 1",
-            "index_worldbook_mounts_presetId_slot" to "SELECT * FROM worldbook_mounts WHERE presetId = 1 AND slot = 0",
+            "index_worldbook_mounts_scene_ownerType_ownerId_slot_worldbookId" to "SELECT * FROM worldbook_mounts WHERE scene = 'chat' AND ownerType = 1 AND ownerId = 1 AND slot = 0",
             "index_worldbook_mounts_worldbookId" to "SELECT * FROM worldbook_mounts WHERE worldbookId = 1",
             "index_prompt_snapshots_requestId" to "SELECT * FROM prompt_snapshots WHERE requestId = 'r'",
             "index_prompt_snapshots_createdAt" to "SELECT * FROM prompt_snapshots WHERE createdAt >= 1",
@@ -164,10 +168,12 @@ class PresetMigrationTest {
         runBlocking {
             val dao = database.presetDao()
             val a = dao.createProfile(profile(), listOf(item("A1", 1000), item("A2", 2000), item("A3", 3000)))
+            // 世界书挂载是角色 1 的，和预设无关
             dao.insertMount(
                 WorldbookMountEntity(
                     scene = PresetScene.CHAT,
-                    presetId = a,
+                    ownerType = MountOwner.CHARACTER,
+                    ownerId = 1,
                     slot = PresetWorldbookSlot.HIGHEST,
                     worldbookId = 7,
                 ),
@@ -177,9 +183,10 @@ class PresetMigrationTest {
 
             val copyId = dao.copyProfile(a, "副本", 5L)!!
             assertEquals(3, dao.itemsOf(copyId).size)
-            assertEquals(1, dao.mountsOf(copyId).size)
             assertEquals(false, dao.profileById(copyId)!!.official)
             assertEquals(false, dao.profileById(copyId)!!.inUse)
+            // 复制预设不复制世界书挂载，挂载总数还是 1 条
+            assertEquals(1, count(database, "worldbook_mounts"))
 
             // 把 A3 拖到最前，只改它自己的排序值
             val a3 = dao.itemsOf(a).first { it.stableCode == "A3" }
@@ -197,14 +204,85 @@ class PresetMigrationTest {
             dao.deleteProfile(a)
             assertNull(dao.profileById(a))
             assertEquals(0, dao.itemsOf(a).size)
-            assertEquals(0, dao.mountsOf(a).size)
             assertEquals(3, dao.itemsOf(copyId).size)
-            assertEquals(1, dao.mountsOf(copyId).size)
+            // 删除预设不影响世界书挂载
+            assertEquals(1, dao.mountsOfOwner(PresetScene.CHAT, MountOwner.CHARACTER, 1).size)
         }
         assertEquals(3, count(database, "preset_items"))
         assertEquals(0, count(database, "preset_item_versions"))
         assertEquals(1, count(database, "worldbook_mounts"))
         assertEquals(1, count(database, "preset_profiles"))
+    }
+
+    @Test
+    fun differentCharactersMountDifferentWorldbooksWithSamePreset() {
+        val database = openMigrated()
+        runBlocking {
+            val dao = database.presetDao()
+            dao.createProfile(profile(inUse = true), listOf(item("A1", 1000)))
+            dao.insertMount(WorldbookMountEntity(scene = PresetScene.CHAT, ownerType = MountOwner.CHARACTER, ownerId = 1, slot = PresetWorldbookSlot.BEFORE, worldbookId = 7))
+            dao.insertMount(WorldbookMountEntity(scene = PresetScene.CHAT, ownerType = MountOwner.CHARACTER, ownerId = 2, slot = PresetWorldbookSlot.BEFORE, worldbookId = 8))
+            dao.insertMount(WorldbookMountEntity(scene = PresetScene.MEET, ownerType = MountOwner.CHARACTER, ownerId = 1, slot = PresetWorldbookSlot.BEFORE, worldbookId = 9))
+
+            assertEquals(listOf(7L), dao.mountsOfSlot(PresetScene.CHAT, MountOwner.CHARACTER, 1, PresetWorldbookSlot.BEFORE).map { it.worldbookId })
+            assertEquals(listOf(8L), dao.mountsOfSlot(PresetScene.CHAT, MountOwner.CHARACTER, 2, PresetWorldbookSlot.BEFORE).map { it.worldbookId })
+            // 聊天挂的不影响相遇
+            assertEquals(listOf(9L), dao.mountsOfOwner(PresetScene.MEET, MountOwner.CHARACTER, 1).map { it.worldbookId })
+
+            // 删除角色 1，只清掉角色 1 的挂载
+            dao.deleteMountsOfOwner(MountOwner.CHARACTER, 1)
+            assertEquals(0, dao.mountsOfOwner(PresetScene.CHAT, MountOwner.CHARACTER, 1).size)
+            assertEquals(0, dao.mountsOfOwner(PresetScene.MEET, MountOwner.CHARACTER, 1).size)
+            assertEquals(1, dao.mountsOfOwner(PresetScene.CHAT, MountOwner.CHARACTER, 2).size)
+        }
+    }
+
+    // 直接对着「第 3 版的旧挂载表」跑 3 升 4 的迁移：旧记录一条不丢，重复的合并，全部变成场景通用
+    @Test
+    fun upgradeThreeToFourKeepsOldMounts() {
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name("mount_v3.db")
+                .callback(object : SupportSQLiteOpenHelper.Callback(3) {
+                    override fun onCreate(db: SupportSQLiteDatabase) {
+                        db.execSQL(
+                            "CREATE TABLE IF NOT EXISTS `worldbook_mounts` (" +
+                                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `scene` TEXT NOT NULL, `presetId` INTEGER NOT NULL, " +
+                                "`slot` INTEGER NOT NULL, `worldbookId` INTEGER NOT NULL, `enabled` INTEGER NOT NULL, `sortNo` INTEGER NOT NULL)",
+                        )
+                        db.execSQL("CREATE INDEX IF NOT EXISTS `index_worldbook_mounts_presetId_slot` ON `worldbook_mounts` (`presetId`, `slot`)")
+                        db.execSQL("CREATE INDEX IF NOT EXISTS `index_worldbook_mounts_worldbookId` ON `worldbook_mounts` (`worldbookId`)")
+                        // 聊天场景两套预设都挂了同一本书（合并成一条）；相遇挂了另一本
+                        db.execSQL("INSERT INTO worldbook_mounts (scene, presetId, slot, worldbookId, enabled, sortNo) VALUES ('chat', 1, 0, 7, 1, 2)")
+                        db.execSQL("INSERT INTO worldbook_mounts (scene, presetId, slot, worldbookId, enabled, sortNo) VALUES ('chat', 2, 0, 7, 0, 1)")
+                        db.execSQL("INSERT INTO worldbook_mounts (scene, presetId, slot, worldbookId, enabled, sortNo) VALUES ('meet', 3, 1, 8, 1, 0)")
+                    }
+
+                    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+                })
+                .build(),
+        )
+        try {
+            val raw = helper.writableDatabase
+            MIGRATION_3_4.migrate(raw)
+            val rows = raw.query(
+                "SELECT scene, ownerType, ownerId, slot, worldbookId, enabled, sortNo FROM worldbook_mounts ORDER BY scene, worldbookId",
+            ).use {
+                val list = ArrayList<List<String>>()
+                while (it.moveToNext()) list.add((0 until 7).map { i -> it.getString(i) })
+                list
+            }
+            assertEquals(
+                listOf(
+                    listOf("chat", "0", "0", "0", "7", "1", "1"),
+                    listOf("meet", "0", "0", "1", "8", "1", "0"),
+                ),
+                rows,
+            )
+        } finally {
+            helper.close()
+            context.deleteDatabase("mount_v3.db")
+        }
     }
 
     @Test
@@ -288,14 +366,13 @@ class PresetMigrationTest {
         val database = openMigrated()
         runBlocking {
             val dao = database.presetDao()
-            val pid = dao.createProfile(profile(), emptyList())
-            dao.insertMount(WorldbookMountEntity(scene = PresetScene.CHAT, presetId = pid, slot = PresetWorldbookSlot.HIGHEST, worldbookId = 7))
-            dao.insertMount(WorldbookMountEntity(scene = PresetScene.CHAT, presetId = pid, slot = PresetWorldbookSlot.AFTER, worldbookId = 8))
+            dao.insertMount(WorldbookMountEntity(scene = PresetScene.CHAT, ownerType = MountOwner.CHARACTER, ownerId = 1, slot = PresetWorldbookSlot.HIGHEST, worldbookId = 7))
+            dao.insertMount(WorldbookMountEntity(scene = PresetScene.CHAT, ownerType = MountOwner.CHARACTER, ownerId = 1, slot = PresetWorldbookSlot.AFTER, worldbookId = 8))
             assertEquals(1, dao.mountsOfWorldbook(7).size)
 
             dao.deleteMountsOfWorldbook(7)
             assertEquals(0, dao.mountsOfWorldbook(7).size)
-            assertEquals(listOf(8L), dao.mountsOf(pid).map { it.worldbookId })
+            assertEquals(listOf(8L), dao.mountsOfOwner(PresetScene.CHAT, MountOwner.CHARACTER, 1).map { it.worldbookId })
         }
     }
 }

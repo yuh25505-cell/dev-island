@@ -8,6 +8,7 @@ import androidx.room.Update
 
 // 预设、条目、历史正文、世界书挂载、发送快照的存取。
 // 创建、复制、删除、拖动、保存历史都在同一个事务里把相关的表一起处理。
+// 世界书挂载和预设互不相干：复制预设、删除预设都不碰挂载。
 @Dao
 abstract class PresetDao {
 
@@ -45,7 +46,7 @@ abstract class PresetDao {
         return id
     }
 
-    // 复制一套预设：条目和世界书挂载一起复制，历史正文不复制。复制出来的不是官方、不在使用中
+    // 复制一套预设：只复制条目（包括最高、前、中、后四个世界书位置条目），不复制世界书挂载，也不复制历史正文。复制出来的不是官方、不在使用中
     @Transaction
     open suspend fun copyProfile(sourceId: Long, newName: String, now: Long): Long? {
         val source = profileById(sourceId) ?: return null
@@ -61,7 +62,6 @@ abstract class PresetDao {
             ),
         )
         itemsOf(sourceId).forEach { insertItem(it.copy(id = 0, presetId = newId, version = 1)) }
-        mountsOf(sourceId).forEach { insertMount(it.copy(id = 0, presetId = newId)) }
         return newId
     }
 
@@ -73,12 +73,11 @@ abstract class PresetDao {
         markInUse(presetId)
     }
 
-    // 删除一套预设：条目、条目的历史正文、世界书挂载一起删
+    // 删除一套预设：条目、条目的历史正文一起删。世界书挂载不属于预设，不动
     @Transaction
     open suspend fun deleteProfile(presetId: Long) {
         deleteVersionsOfPreset(presetId)
         deleteItemsOfPreset(presetId)
-        deleteMountsOfPreset(presetId)
         deleteProfileRow(presetId)
     }
 
@@ -119,7 +118,7 @@ abstract class PresetDao {
     }
 
     // 拖动：把条目放到新的位置。newIndex 是拿掉这个条目之后，它应该排在第几个（从 0 开始）。
-    // 只改被拖的这一条；两条之间放不下了，才把整套预设重新编号
+    // 只改被拖的那一条；两条之间放不下了，才把整套预设重新编号
     @Transaction
     open suspend fun moveItem(presetId: Long, itemId: Long, newIndex: Int) {
         val all = orderOf(presetId)
@@ -210,21 +209,26 @@ abstract class PresetDao {
     @Query("DELETE FROM worldbook_mounts WHERE id = :id")
     abstract suspend fun deleteMount(id: Long)
 
-    @Query("SELECT * FROM worldbook_mounts WHERE presetId = :presetId ORDER BY slot ASC, sortNo ASC, id ASC")
-    abstract suspend fun mountsOf(presetId: Long): List<WorldbookMountEntity>
+    // 某个场景里某个对象（通用 / 某角色 / 某群聊）挂的全部世界书
+    @Query(
+        "SELECT * FROM worldbook_mounts WHERE scene = :scene AND ownerType = :ownerType AND ownerId = :ownerId " +
+            "ORDER BY slot ASC, sortNo ASC, id ASC",
+    )
+    abstract suspend fun mountsOfOwner(scene: String, ownerType: Int, ownerId: Long): List<WorldbookMountEntity>
 
     @Query(
-        "SELECT * FROM worldbook_mounts WHERE presetId = :presetId AND slot = :slot " +
-            "ORDER BY sortNo ASC, id ASC",
+        "SELECT * FROM worldbook_mounts WHERE scene = :scene AND ownerType = :ownerType AND ownerId = :ownerId " +
+            "AND slot = :slot ORDER BY sortNo ASC, id ASC",
     )
-    abstract suspend fun mountsOfSlot(presetId: Long, slot: Int): List<WorldbookMountEntity>
+    abstract suspend fun mountsOfSlot(scene: String, ownerType: Int, ownerId: Long, slot: Int): List<WorldbookMountEntity>
 
     // 一本世界书挂在了哪些地方，世界书 App 的「使用情况」用
-    @Query("SELECT * FROM worldbook_mounts WHERE worldbookId = :worldbookId ORDER BY presetId ASC, slot ASC, id ASC")
+    @Query("SELECT * FROM worldbook_mounts WHERE worldbookId = :worldbookId ORDER BY scene ASC, ownerType ASC, ownerId ASC, slot ASC, id ASC")
     abstract suspend fun mountsOfWorldbook(worldbookId: Long): List<WorldbookMountEntity>
 
-    @Query("DELETE FROM worldbook_mounts WHERE presetId = :presetId")
-    protected abstract suspend fun deleteMountsOfPreset(presetId: Long)
+    // 删除一个角色或群聊时，把它的挂载一起清掉（登记到角色删除清理登记处）
+    @Query("DELETE FROM worldbook_mounts WHERE ownerType = :ownerType AND ownerId = :ownerId")
+    abstract suspend fun deleteMountsOfOwner(ownerType: Int, ownerId: Long)
 
     // 世界书被删除时，把它的挂载一起清掉
     @Query("DELETE FROM worldbook_mounts WHERE worldbookId = :worldbookId")

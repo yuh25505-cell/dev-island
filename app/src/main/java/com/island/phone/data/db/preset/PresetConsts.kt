@@ -37,6 +37,13 @@ object PresetWorldbookSlot {
     const val AFTER = 3
 }
 
+// 世界书挂载属于谁：整个场景通用 / 指定角色 / 指定群聊。属于场景通用时 ownerId 固定写 0
+object MountOwner {
+    const val SCENE = 0
+    const val CHARACTER = 1
+    const val GROUP = 2
+}
+
 object PresetLimits {
     // 条目排序值之间的间隔。拖动时只改被拖的那一条，间隔用完了才整体重新编号
     const val SORT_GAP = 1000L

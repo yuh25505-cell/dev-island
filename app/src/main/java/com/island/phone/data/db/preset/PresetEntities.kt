@@ -59,18 +59,21 @@ data class PresetItemVersionEntity(
     val savedAt: Long,
 )
 
-// 每个场景预设自己独立的世界书挂载：挂在哪个位置、哪本书、开不开、顺序
+// 世界书挂载：挂在「哪个场景、哪个角色（或群聊）、哪个位置、哪本书」，和预设没有关系。
+// 预设里只有四个位置条目（最高、前、中、后），管这些位置排在提示词的哪里；挂哪些书由这里管。
+// 不同角色挂不同的书，却可以共用同一套预设。ownerType 见 MountOwner：0 是这个场景里所有角色通用，1 是指定角色，2 是指定群聊。
 @Entity(
     tableName = "worldbook_mounts",
     indices = [
-        Index(value = ["presetId", "slot"]),
+        Index(value = ["scene", "ownerType", "ownerId", "slot", "worldbookId"], unique = true),
         Index(value = ["worldbookId"]),
     ],
 )
 data class WorldbookMountEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val scene: String,
-    val presetId: Long,
+    val ownerType: Int = MountOwner.SCENE,
+    val ownerId: Long = 0,
     val slot: Int,
     val worldbookId: Long,
     val enabled: Boolean = true,

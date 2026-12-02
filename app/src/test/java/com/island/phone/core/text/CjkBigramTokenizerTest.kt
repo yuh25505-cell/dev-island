@@ -27,7 +27,7 @@ class CjkBigramTokenizerTest {
 
     @Test
     fun punctuationBreaksChineseRuns() {
-        assertEquals("今天 天气 真好", CjkBigramTokenizer.tokenize("今天天气，真好").split(" ").let { listOf(it[0], it[1], it[3]) }.joinToString(" "))
+        assertEquals("今天 天天 天气 真好", CjkBigramTokenizer.tokenize("今天天气，真好"))
     }
 
     @Test

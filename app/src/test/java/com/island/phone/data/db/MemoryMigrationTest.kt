@@ -217,7 +217,13 @@ class MemoryMigrationTest {
             val dao = database.memoryDao()
             var current = dao.recordById(id)!!
             for (i in 1..7) {
-                val next = current.copy(content = "第${i}次修改", version = current.version + 1, editedByUser = true)
+                val text = "第${i}次修改"
+                val next = current.copy(
+                    content = text,
+                    summary = text,
+                    version = current.version + 1,
+                    editedByUser = true,
+                )
                 dao.updateRecordWithIndex(next, "{\"v\":${current.version}}", MemoryVersionReason.EDIT, 10L + i)
                 current = next
             }

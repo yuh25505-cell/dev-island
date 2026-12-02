@@ -23,12 +23,17 @@ import com.island.phone.app.settings.SettingsGroup
 import com.island.phone.app.settings.SettingsPage
 import com.island.phone.data.settings.ApiStore
 import com.island.phone.data.settings.ApiTransfer
+import com.island.phone.system.backup.BackupPreview
+import com.island.phone.system.backup.BackupProblem
 import com.island.phone.system.backup.ImportMode
 import com.island.phone.system.backup.ImportResult
+import com.island.phone.system.backup.PreviewResult
+import com.island.phone.system.backup.ProblemKind
 import com.island.phone.system.backup.RejectReason
 import com.island.phone.system.restartApp
 import com.island.phone.ui.dialog.IosActionSheet
 import com.island.phone.ui.dialog.IosAlertDialog
+import com.island.phone.ui.dialog.IosConfirmDialog
 import com.island.phone.ui.dialog.IosToast
 import com.island.phone.ui.dialog.SheetAction
 import kotlinx.coroutines.Dispatchers
@@ -46,6 +51,26 @@ private fun rejectText(reason: RejectReason): String = when (reason) {
     RejectReason.BACKUP_TOO_NEW -> "备份来自更新的版本，请先更新"
     RejectReason.VERSION_MISMATCH_FOR_MERGE -> "备份版本和现在不同，请选择覆盖"
     RejectReason.READ_FAILED -> "读取文件失败"
+    RejectReason.HAS_PROBLEMS -> "备份里有对不上的内容"
+}
+
+private fun problemText(problem: BackupProblem): String = when (problem.kind) {
+    ProblemKind.GRANT_UNKNOWN_APP -> "授权里的 App 不存在 ${problem.count} 条"
+    ProblemKind.GRANT_MISSING_OWNER -> "授权里的角色不存在 ${problem.count} 条"
+    ProblemKind.VECTOR_MISMATCH -> "向量模型对不上 ${problem.count} 条"
+}
+
+private fun previewText(preview: BackupPreview): String {
+    val lines = ArrayList<String>()
+    lines.add("记忆 ${preview.memories} 条")
+    lines.add("预设 ${preview.presets} 套")
+    lines.add("世界书挂载 ${preview.mounts} 个")
+    if (preview.conflicts > 0) lines.add("编号重复 ${preview.conflicts} 条，自动重编")
+    if (preview.problems.isNotEmpty()) {
+        lines.add("")
+        preview.problems.forEach { lines.add(problemText(it)) }
+    }
+    return lines.joinToString("\n")
 }
 
 @Composable
@@ -64,6 +89,10 @@ fun BackupScreen(onBack: () -> Unit) {
     var alertTitle by remember { mutableStateOf("") }
     var alertMessage by remember { mutableStateOf("") }
     var restartOn by remember { mutableStateOf(false) }
+    var previewOn by remember { mutableStateOf(false) }
+    var previewUri by remember { mutableStateOf<Uri?>(null) }
+    var previewMode by remember { mutableStateOf<ImportMode?>(null) }
+    var previewData by remember { mutableStateOf<BackupPreview?>(null) }
 
     val showToast: (String) -> Unit = {
         toastText = it
@@ -107,15 +136,37 @@ fun BackupScreen(onBack: () -> Unit) {
         if (uri != null) pendingApi = uri
     }
 
-    val runBackupImport: (Uri, ImportMode) -> Unit = { uri, mode ->
+    val runBackupImport: (Uri, ImportMode, Boolean) -> Unit = { uri, mode, skipProblems ->
         scope.launch {
             busy = true
-            val result = app.backupManager.importFrom(uri, mode)
+            val result = app.backupManager.importFrom(uri, mode, skipProblems)
             busy = false
             when (result) {
                 ImportResult.NeedRestart -> restartOn = true
                 ImportResult.Merged -> showToast("已合并")
                 is ImportResult.Rejected -> {
+                    alertTitle = "导入失败"
+                    alertMessage = rejectText(result.reason)
+                    alertOn = true
+                }
+            }
+        }
+    }
+
+    // 导入前先检查一遍，再弹出居中的检查结果让用户确认
+    val startPreview: (Uri, ImportMode) -> Unit = { uri, mode ->
+        scope.launch {
+            busy = true
+            val result = app.backupManager.preview(uri, mode)
+            busy = false
+            when (result) {
+                is PreviewResult.Ready -> {
+                    previewUri = uri
+                    previewMode = mode
+                    previewData = result.preview
+                    previewOn = true
+                }
+                is PreviewResult.Rejected -> {
                     alertTitle = "导入失败"
                     alertMessage = rejectText(result.reason)
                     alertOn = true
@@ -176,11 +227,11 @@ fun BackupScreen(onBack: () -> Unit) {
                 listOf(
                     SheetAction(title = "合并到现有数据") {
                         pendingBackup = null
-                        runBackupImport(backupUri, ImportMode.MERGE)
+                        startPreview(backupUri, ImportMode.MERGE)
                     },
                     SheetAction(title = "覆盖现有数据", destructive = true) {
                         pendingBackup = null
-                        runBackupImport(backupUri, ImportMode.OVERWRITE)
+                        startPreview(backupUri, ImportMode.OVERWRITE)
                     },
                 )
             },
@@ -207,6 +258,24 @@ fun BackupScreen(onBack: () -> Unit) {
             },
             cancelText = "取消",
             onDismiss = { pendingApi = null },
+        )
+
+        val preview = previewData
+        val hasProblems = preview?.hasProblems == true
+        IosConfirmDialog(
+            visible = previewOn && preview != null,
+            title = "导入前检查",
+            message = if (preview == null) "" else previewText(preview),
+            cancelText = if (hasProblems) "取消导入" else "取消",
+            confirmText = if (hasProblems) "跳过并继续" else "继续",
+            destructive = previewMode == ImportMode.OVERWRITE,
+            onConfirm = {
+                previewOn = false
+                val uri = previewUri
+                val mode = previewMode
+                if (uri != null && mode != null) runBackupImport(uri, mode, hasProblems)
+            },
+            onDismiss = { previewOn = false },
         )
 
         IosAlertDialog(

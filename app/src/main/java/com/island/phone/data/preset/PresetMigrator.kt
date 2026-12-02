@@ -97,5 +97,16 @@ class PresetMigrator(
         private const val AT = "at"
         private const val STATE_DONE = "done"
         private const val STATE_ROLLED_BACK = "rolled_back"
+
+        // 备份导出时记下当前状态（空表示还没搬过）
+        fun readState(context: Context): String =
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(STATE, "").orEmpty()
+
+        // 覆盖导入时把备份里的状态放回去；空字符串表示清除状态，让下次启动重新判断
+        fun writeState(context: Context, state: String) {
+            val editor = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            if (state.isEmpty()) editor.remove(STATE) else editor.putString(STATE, state)
+            editor.commit()
+        }
     }
 }

@@ -8,6 +8,7 @@ import com.island.phone.data.db.IslandDatabase
 import com.island.phone.data.files.autoBackupDir
 import com.island.phone.data.files.mediaDir
 import com.island.phone.data.files.settingsFile
+import com.island.phone.data.preset.PresetMigrator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -24,6 +25,11 @@ private const val SETTINGS_ENTRY = "settings.preferences_pb"
 private const val MEDIA_PREFIX = "media/"
 private const val BACKUP_FORMAT = "island-backup"
 private const val KEEP_AUTO_BACKUPS = 3
+
+// 清单里记下「预设迁移状态」的键，覆盖导入时把它一起恢复
+private const val MANIFEST_PRESET_STATE = "presetMigration"
+
+private class Checked(val reject: RejectReason?, val manifest: JSONObject?)
 
 class BackupManager(
     private val context: Context,
@@ -53,48 +59,49 @@ class BackupManager(
         file
     }
 
-    suspend fun importFrom(source: Uri, mode: ImportMode): ImportResult = withContext(Dispatchers.IO) {
-        val temp = File(context.cacheDir, "import_tmp")
-        temp.deleteRecursively()
-        temp.mkdirs()
+    // 导入前的检查：只读备份，统计有多少记忆、预设、挂载，并找出问题，不改任何现有数据
+    suspend fun preview(source: Uri, mode: ImportMode): PreviewResult = withContext(Dispatchers.IO) {
+        val temp = freshTemp()
         try {
-            val extracted = runCatching {
-                val stream = context.contentResolver.openInputStream(source)
-                    ?: error("cannot open source")
-                stream.use { extract(it, temp) }
+            val checked = extractAndCheck(source, temp, mode)
+            val reject = checked.reject
+            if (reject != null) {
+                PreviewResult.Rejected(reject)
+            } else {
+                PreviewResult.Ready(scan(temp, mode))
             }
-            if (extracted.isFailure) {
-                return@withContext ImportResult.Rejected(RejectReason.READ_FAILED)
+        } catch (e: Exception) {
+            PreviewResult.Rejected(RejectReason.BROKEN_DATA)
+        } finally {
+            temp.deleteRecursively()
+        }
+    }
+
+    // skipProblems：检查发现问题时，用户选了「跳过这些」才为真；有问题而没选跳过就不导入
+    suspend fun importFrom(
+        source: Uri,
+        mode: ImportMode,
+        skipProblems: Boolean = false,
+    ): ImportResult = withContext(Dispatchers.IO) {
+        val temp = freshTemp()
+        try {
+            val checked = extractAndCheck(source, temp, mode)
+            val reject = checked.reject
+            if (reject != null) {
+                return@withContext ImportResult.Rejected(reject)
             }
 
-            val manifestFile = File(temp, MANIFEST_ENTRY)
-            val dbFile = File(temp, DB_ENTRY)
-            if (!manifestFile.exists() || !dbFile.exists()) {
-                return@withContext ImportResult.Rejected(RejectReason.NOT_A_BACKUP)
+            val preview = scan(temp, mode)
+            if (preview.hasProblems && !skipProblems) {
+                return@withContext ImportResult.Rejected(RejectReason.HAS_PROBLEMS)
             }
-            val manifest = runCatching { JSONObject(manifestFile.readText()) }.getOrNull()
-            if (manifest == null || manifest.optString("format") != BACKUP_FORMAT) {
-                return@withContext ImportResult.Rejected(RejectReason.NOT_A_BACKUP)
-            }
-            val backupDbVersion = manifest.optInt("dbVersion", -1)
-            if (backupDbVersion < 1) {
-                return@withContext ImportResult.Rejected(RejectReason.NOT_A_BACKUP)
-            }
-            if (backupDbVersion > DB_VERSION) {
-                return@withContext ImportResult.Rejected(RejectReason.BACKUP_TOO_NEW)
-            }
-            if (!looksLikeSqlite(dbFile)) {
-                return@withContext ImportResult.Rejected(RejectReason.BROKEN_DATA)
-            }
-            if (mode == ImportMode.MERGE && backupDbVersion != DB_VERSION) {
-                return@withContext ImportResult.Rejected(RejectReason.VERSION_MISMATCH_FOR_MERGE)
-            }
+            val skip = skipProblems && preview.hasProblems
 
             autoBackup()
 
             when (mode) {
-                ImportMode.OVERWRITE -> overwrite(temp)
-                ImportMode.MERGE -> merge(temp)
+                ImportMode.OVERWRITE -> overwrite(temp, checked.manifest, skip)
+                ImportMode.MERGE -> merge(temp, skip)
             }
         } catch (e: Exception) {
             ImportResult.Rejected(RejectReason.BROKEN_DATA)
@@ -103,7 +110,60 @@ class BackupManager(
         }
     }
 
-    private fun overwrite(temp: File): ImportResult {
+    private fun freshTemp(): File {
+        val temp = File(context.cacheDir, "import_tmp")
+        temp.deleteRecursively()
+        temp.mkdirs()
+        return temp
+    }
+
+    // 解压到临时文件夹并检查是不是能用的备份。通过返回清单，不通过返回拒绝原因
+    private fun extractAndCheck(source: Uri, temp: File, mode: ImportMode): Checked {
+        val extracted = runCatching {
+            val stream = context.contentResolver.openInputStream(source)
+                ?: error("cannot open source")
+            stream.use { extract(it, temp) }
+        }
+        if (extracted.isFailure) return Checked(RejectReason.READ_FAILED, null)
+
+        val manifestFile = File(temp, MANIFEST_ENTRY)
+        val dbFile = File(temp, DB_ENTRY)
+        if (!manifestFile.exists() || !dbFile.exists()) return Checked(RejectReason.NOT_A_BACKUP, null)
+        val manifest = runCatching { JSONObject(manifestFile.readText()) }.getOrNull()
+        if (manifest == null || manifest.optString("format") != BACKUP_FORMAT) {
+            return Checked(RejectReason.NOT_A_BACKUP, null)
+        }
+        val backupDbVersion = manifest.optInt("dbVersion", -1)
+        if (backupDbVersion < 1) return Checked(RejectReason.NOT_A_BACKUP, null)
+        if (backupDbVersion > DB_VERSION) return Checked(RejectReason.BACKUP_TOO_NEW, null)
+        if (!looksLikeSqlite(dbFile)) return Checked(RejectReason.BROKEN_DATA, null)
+        if (mode == ImportMode.MERGE && backupDbVersion != DB_VERSION) {
+            return Checked(RejectReason.VERSION_MISMATCH_FOR_MERGE, null)
+        }
+        return Checked(null, manifest)
+    }
+
+    private fun scan(temp: File, mode: ImportMode): BackupPreview {
+        val dbFile = File(temp, DB_ENTRY)
+        if (mode == ImportMode.OVERWRITE) return BackupScanner.scanStandalone(dbFile.absolutePath)
+
+        val db = database.openHelper.writableDatabase
+        db.execSQL("ATTACH DATABASE ? AS backup", arrayOf<Any>(dbFile.absolutePath))
+        try {
+            db.beginTransaction()
+            try {
+                return BackupScanner.scanAttached(db)
+            } finally {
+                db.endTransaction()
+            }
+        } finally {
+            db.execSQL("DETACH DATABASE backup")
+        }
+    }
+
+    private fun overwrite(temp: File, manifest: JSONObject?, purgeBadGrants: Boolean): ImportResult {
+        if (purgeBadGrants) BackupScanner.purgeBadGrants(File(temp, DB_ENTRY).absolutePath)
+
         val dbPath = context.getDatabasePath(DB_NAME)
         database.close()
         File(dbPath.path + "-wal").delete()
@@ -122,21 +182,31 @@ class BackupManager(
         media.deleteRecursively()
         media.mkdirs()
         copyTree(File(temp, MEDIA_PREFIX.trimEnd('/')), media, overwrite = true)
+
+        // 预设迁移状态跟着备份走：备份里没记（旧备份）就清空，下次启动由迁移工具自己判断要不要搬
+        PresetMigrator.writeState(context, manifest?.optString(MANIFEST_PRESET_STATE, "").orEmpty())
         return ImportResult.NeedRestart
     }
 
-    private fun merge(temp: File): ImportResult {
+    private fun merge(temp: File, skipProblems: Boolean): ImportResult {
         val db = database.openHelper.writableDatabase
         db.execSQL("ATTACH DATABASE ? AS backup", arrayOf<Any>(File(temp, DB_ENTRY).absolutePath))
         try {
-            db.execSQL(
-                "INSERT INTO messages (charId, sessionId, senderType, kind, content, filePath, createdAt) " +
-                    "SELECT b.charId, b.sessionId, b.senderType, b.kind, b.content, b.filePath, b.createdAt " +
-                    "FROM backup.messages b WHERE NOT EXISTS (" +
-                    "SELECT 1 FROM main.messages m WHERE m.charId = b.charId " +
-                    "AND m.sessionId = b.sessionId AND m.createdAt = b.createdAt " +
-                    "AND m.senderType = b.senderType AND m.content = b.content)",
-            )
+            db.beginTransaction()
+            try {
+                db.execSQL(
+                    "INSERT INTO messages (charId, sessionId, senderType, kind, content, filePath, createdAt) " +
+                        "SELECT b.charId, b.sessionId, b.senderType, b.kind, b.content, b.filePath, b.createdAt " +
+                        "FROM backup.messages b WHERE NOT EXISTS (" +
+                        "SELECT 1 FROM main.messages m WHERE m.charId = b.charId " +
+                        "AND m.sessionId = b.sessionId AND m.createdAt = b.createdAt " +
+                        "AND m.senderType = b.senderType AND m.content = b.content)",
+                )
+                BackupMerger.mergeStructured(db, skipProblems)
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
         } finally {
             db.execSQL("DETACH DATABASE backup")
         }
@@ -169,9 +239,10 @@ class BackupManager(
         }.getOrNull().orEmpty()
         return JSONObject()
             .put("format", BACKUP_FORMAT)
-            .put("formatVersion", 1)
+            .put("formatVersion", 2)
             .put("dbVersion", DB_VERSION)
             .put("appVersion", versionName)
+            .put(MANIFEST_PRESET_STATE, PresetMigrator.readState(context))
             .put("createdAt", System.currentTimeMillis())
             .toString()
     }

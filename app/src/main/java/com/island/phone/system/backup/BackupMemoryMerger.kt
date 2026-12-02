@@ -208,7 +208,7 @@ internal object BackupMemoryMerger {
         }
     }
 
-    // 总结：你编辑过的版本不被覆盖；现有的没编辑过时，备份里编辑过的或更新的才采用
+    // 总结：你编辑过的版本（userText 不为空）不被覆盖；现有的没编辑过时，备份里编辑过的或更新的才采用
     private fun mergeSummaries(db: SupportSQLiteDatabase, idMap: Map<Long, Long>) {
         db.query("SELECT * FROM backup.memory_summaries ORDER BY id").use { c ->
             while (c.moveToNext()) {
@@ -225,9 +225,9 @@ internal object BackupMemoryMerger {
                     db.insertOrThrow("memory_summaries", values)
                     continue
                 }
-                val backupEdited = c.longOrNull("coverStart") != null && !c.isNull(c.getColumnIndexOrThrow("userText"))
                 val mainUntouched = found.second
-                if (mainUntouched && (backupEdited || !c.isNull(c.getColumnIndexOrThrow("userText")) || c.long("updatedAt") > found.third)) {
+                val backupHasUserText = !c.isNull(c.getColumnIndexOrThrow("userText"))
+                if (mainUntouched && (backupHasUserText || c.long("updatedAt") > found.third)) {
                     db.update("memory_summaries", SQLiteDatabase.CONFLICT_NONE, values, "id = ?", arrayOf<Any>(found.first))
                 }
             }

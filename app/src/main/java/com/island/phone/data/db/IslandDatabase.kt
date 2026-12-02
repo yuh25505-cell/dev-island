@@ -17,8 +17,14 @@ import com.island.phone.data.db.memory.MemorySummaryEntity
 import com.island.phone.data.db.memory.MemoryTaskEntity
 import com.island.phone.data.db.memory.MemoryVersionEntity
 import com.island.phone.data.db.memory.MemoryWatermarkEntity
+import com.island.phone.data.db.preset.PresetDao
+import com.island.phone.data.db.preset.PresetItemEntity
+import com.island.phone.data.db.preset.PresetItemVersionEntity
+import com.island.phone.data.db.preset.PresetProfileEntity
+import com.island.phone.data.db.preset.PromptSnapshotEntity
+import com.island.phone.data.db.preset.WorldbookMountEntity
 
-const val DB_VERSION = 2
+const val DB_VERSION = 3
 const val DB_NAME = "island.db"
 
 @Database(
@@ -35,6 +41,11 @@ const val DB_NAME = "island.db"
         MemoryRecallReceiptEntity::class,
         MemoryWatermarkEntity::class,
         MemoryVersionEntity::class,
+        PresetProfileEntity::class,
+        PresetItemEntity::class,
+        PresetItemVersionEntity::class,
+        WorldbookMountEntity::class,
+        PromptSnapshotEntity::class,
     ],
     version = DB_VERSION,
     exportSchema = true,
@@ -43,12 +54,13 @@ abstract class IslandDatabase : RoomDatabase() {
     abstract fun messageDao(): MessageDao
     abstract fun memoryDao(): MemoryDao
     abstract fun memoryAuxDao(): MemoryAuxDao
+    abstract fun presetDao(): PresetDao
 
     companion object {
         fun build(context: Context): IslandDatabase =
             Room.databaseBuilder(context.applicationContext, IslandDatabase::class.java, DB_NAME)
                 .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }
 }

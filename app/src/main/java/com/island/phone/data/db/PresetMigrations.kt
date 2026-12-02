@@ -78,3 +78,33 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_prompt_snapshots_createdAt` ON `prompt_snapshots` (`createdAt`)")
     }
 }
+
+// 数据库版本从 3 升到 4：世界书挂载不再绑定预设，改成绑定「场景 + 角色或群聊」。
+// 原来的挂载记录一条不丢：全部变成「这个场景里所有角色通用」的挂载，同一场景、同一位置、同一本书重复的合并成一条。
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `worldbook_mounts_new` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`scene` TEXT NOT NULL, " +
+                "`ownerType` INTEGER NOT NULL, " +
+                "`ownerId` INTEGER NOT NULL, " +
+                "`slot` INTEGER NOT NULL, " +
+                "`worldbookId` INTEGER NOT NULL, " +
+                "`enabled` INTEGER NOT NULL, " +
+                "`sortNo` INTEGER NOT NULL)",
+        )
+        db.execSQL(
+            "INSERT INTO `worldbook_mounts_new` (`scene`, `ownerType`, `ownerId`, `slot`, `worldbookId`, `enabled`, `sortNo`) " +
+                "SELECT `scene`, 0, 0, `slot`, `worldbookId`, MAX(`enabled`), MIN(`sortNo`) " +
+                "FROM `worldbook_mounts` GROUP BY `scene`, `slot`, `worldbookId`",
+        )
+        db.execSQL("DROP TABLE `worldbook_mounts`")
+        db.execSQL("ALTER TABLE `worldbook_mounts_new` RENAME TO `worldbook_mounts`")
+        db.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_worldbook_mounts_scene_ownerType_ownerId_slot_worldbookId` " +
+                "ON `worldbook_mounts` (`scene`, `ownerType`, `ownerId`, `slot`, `worldbookId`)",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_worldbook_mounts_worldbookId` ON `worldbook_mounts` (`worldbookId`)")
+    }
+}

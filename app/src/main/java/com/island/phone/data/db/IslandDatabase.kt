@@ -24,7 +24,7 @@ import com.island.phone.data.db.preset.PresetProfileEntity
 import com.island.phone.data.db.preset.PromptSnapshotEntity
 import com.island.phone.data.db.preset.WorldbookMountEntity
 
-const val DB_VERSION = 3
+const val DB_VERSION = 4
 const val DB_NAME = "island.db"
 
 @Database(
@@ -60,7 +60,7 @@ abstract class IslandDatabase : RoomDatabase() {
         fun build(context: Context): IslandDatabase =
             Room.databaseBuilder(context.applicationContext, IslandDatabase::class.java, DB_NAME)
                 .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
     }
 }

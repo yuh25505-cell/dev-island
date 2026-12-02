@@ -20,6 +20,7 @@ import com.island.phone.data.db.memory.MemoryWatermarkEntity
 import com.island.phone.data.db.preset.PresetDao
 import com.island.phone.data.db.preset.PresetItemEntity
 import com.island.phone.data.db.preset.PresetItemVersionEntity
+import com.island.phone.data.db.preset.PresetMigrationDao
 import com.island.phone.data.db.preset.PresetProfileEntity
 import com.island.phone.data.db.preset.PromptSnapshotEntity
 import com.island.phone.data.db.preset.WorldbookMountEntity
@@ -55,6 +56,7 @@ abstract class IslandDatabase : RoomDatabase() {
     abstract fun memoryDao(): MemoryDao
     abstract fun memoryAuxDao(): MemoryAuxDao
     abstract fun presetDao(): PresetDao
+    abstract fun presetMigrationDao(): PresetMigrationDao
 
     companion object {
         fun build(context: Context): IslandDatabase =

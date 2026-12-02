@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.island.phone.IslandApplication
 import com.island.phone.app.settings.SettingsActionRow
 import com.island.phone.app.settings.SettingsGap
 import com.island.phone.app.settings.SettingsGroup
@@ -32,6 +33,7 @@ import com.island.phone.core.theme.IslandTheme
 import com.island.phone.system.storage.StorageSizes
 import com.island.phone.system.storage.StorageTools
 import com.island.phone.ui.dialog.IosActionSheet
+import com.island.phone.ui.dialog.IosConfirmDialog
 import com.island.phone.ui.dialog.IosToast
 import com.island.phone.ui.dialog.SheetAction
 import kotlinx.coroutines.Dispatchers
@@ -42,14 +44,19 @@ import kotlinx.coroutines.withContext
 fun StorageScreen(onBack: () -> Unit) {
     val colors = IslandTheme.colors
     val context = LocalContext.current.applicationContext
+    val migrator = (context as IslandApplication).presetMigrator
     val scope = rememberCoroutineScope()
     var refresh by remember { mutableIntStateOf(0) }
     var sizes by remember { mutableStateOf<StorageSizes?>(null) }
     var backupSheet by remember { mutableStateOf(false) }
+    var restoreAsk by remember { mutableStateOf(false) }
+    var migrated by remember { mutableStateOf(false) }
     var toastOn by remember { mutableStateOf(false) }
+    var toastText by remember { mutableStateOf("已清理") }
 
     LaunchedEffect(refresh) {
         sizes = withContext(Dispatchers.IO) { StorageTools.measure(context) }
+        migrated = migrator.isMigrated()
     }
 
     fun show(bytes: Long?): String = if (bytes == null) "…" else StorageTools.formatSize(bytes)
@@ -69,10 +76,17 @@ fun StorageScreen(onBack: () -> Unit) {
                     scope.launch {
                         withContext(Dispatchers.IO) { StorageTools.clearCache(context) }
                         refresh += 1
+                        toastText = "已清理"
                         toastOn = true
                     }
                 }
                 SettingsActionRow(title = "清理自动备份", color = colors.red) { backupSheet = true }
+            }
+            if (migrated) {
+                SettingsGap()
+                SettingsGroup {
+                    SettingsActionRow(title = "恢复到迁移前", color = colors.red) { restoreAsk = true }
+                }
             }
         }
 
@@ -84,6 +98,7 @@ fun StorageScreen(onBack: () -> Unit) {
                     scope.launch {
                         withContext(Dispatchers.IO) { StorageTools.clearAutoBackups(context) }
                         refresh += 1
+                        toastText = "已清理"
                         toastOn = true
                     }
                 },
@@ -92,7 +107,27 @@ fun StorageScreen(onBack: () -> Unit) {
             onDismiss = { backupSheet = false },
         )
 
-        IosToast(visible = toastOn, text = "已清理", onDismiss = { toastOn = false })
+        IosConfirmDialog(
+            visible = restoreAsk,
+            title = "恢复到迁移前",
+            cancelText = "取消",
+            confirmText = "恢复",
+            destructive = true,
+            onConfirm = {
+                restoreAsk = false
+                scope.launch {
+                    val done = migrator.rollback()
+                    refresh += 1
+                    if (done) {
+                        toastText = "已恢复"
+                        toastOn = true
+                    }
+                }
+            },
+            onDismiss = { restoreAsk = false },
+        )
+
+        IosToast(visible = toastOn, text = toastText, onDismiss = { toastOn = false })
     }
 }
 

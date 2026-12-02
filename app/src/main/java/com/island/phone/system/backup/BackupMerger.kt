@@ -1,0 +1,22 @@
+package com.island.phone.system.backup
+
+import androidx.sqlite.db.SupportSQLiteDatabase
+
+// 合并导入里「记忆、预设、世界书挂载」这一块。调用方已经把备份附加成 backup，并且开好了事务；
+// 中途出错会整体回滚，不会合并到一半。
+// 不合并的表：memory_tasks、memory_recall_receipts、memory_watermarks、prompt_snapshots（都是这台手机自己的运行记录，换了机器没有意义）。
+internal object BackupMerger {
+
+    fun mergeStructured(db: SupportSQLiteDatabase, skipProblems: Boolean) {
+        var badGrants: Set<Long> = emptySet()
+        var badEmbeddings: Set<Long> = emptySet()
+        if (skipProblems) {
+            val q: Query = { db.query(it) }
+            val issues = BackupChecks.badGrants(q, "backup.", BackupChecks.characterIds(q, "main."))
+            badGrants = issues.unknownApp + issues.missingOwner
+            badEmbeddings = BackupChecks.badEmbeddingIds(q)
+        }
+        BackupMemoryMerger.merge(db, badEmbeddings, badGrants)
+        BackupPresetMerger.merge(db)
+    }
+}

@@ -129,6 +129,11 @@ class HomeWidgetTextStore(private val context: Context) {
         }
     }
 
+    // 清空数据：所有桌面组件的文字、图片、样式存档全部清掉
+    suspend fun clearAll() {
+        context.homeWidgetDataStore.edit { prefs -> prefs.clear() }
+    }
+
     private fun encode(lines: List<String>): String =
         lines.joinToString("\n") { it.replace("\n", " ") }
 

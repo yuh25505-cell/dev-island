@@ -2,10 +2,14 @@ package com.island.phone.system.storage
 
 import android.content.Context
 import androidx.datastore.preferences.core.edit
+import com.island.phone.app.home.widget.custom.CwInstances
+import com.island.phone.app.home.widget.custom.CwLibrary
 import com.island.phone.data.db.DB_NAME
 import com.island.phone.data.db.IslandDatabase
 import com.island.phone.data.files.autoBackupDir
 import com.island.phone.data.files.mediaDir
+import com.island.phone.data.settings.HomeLayoutStore
+import com.island.phone.data.settings.HomeWidgetTextStore
 import com.island.phone.data.settings.settingsDataStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -35,7 +39,7 @@ object StorageTools {
         context.autoBackupDir().listFiles()?.forEach { it.deleteRecursively() }
     }
 
-    // 清空聊天数据、图片文件和全部设置。自动备份故意保留，要单独清理
+    // 清空聊天数据、图片文件和全部设置，也包括桌面上的自定义组件和桌面布局。自动备份故意保留，要单独清理
     suspend fun clearAll(context: Context, database: IslandDatabase) = withContext(Dispatchers.IO) {
         database.clearAllTables()
         val media = context.mediaDir()
@@ -43,6 +47,11 @@ object StorageTools {
         media.mkdirs()
         clearCache(context)
         context.settingsDataStore.edit { it.clear() }
+        // 下面四处不在上面那个设置文件里，要单独清
+        HomeWidgetTextStore(context).clearAll()
+        HomeLayoutStore(context).reset()
+        CwLibrary.wipe(context)
+        CwInstances.wipe(context)
     }
 
     fun formatSize(bytes: Long): String = when {

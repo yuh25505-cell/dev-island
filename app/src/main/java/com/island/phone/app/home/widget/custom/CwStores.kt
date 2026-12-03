@@ -49,6 +49,12 @@ internal object CwLibrary {
         persist()
     }
 
+    // 清空数据：内存里的和手机文件里的组件库一起清掉
+    fun wipe(context: Context) {
+        defs.clear()
+        (store ?: CwLibraryStore(context)).save(emptyList())
+    }
+
     // 马上写进手机文件（文件很小），这样就算后面程序出问题闪退，导入的组件也不会丢
     private fun persist() {
         val s = store ?: return
@@ -140,6 +146,22 @@ internal object CwInstances {
         map.clear()
         list.forEach { map[it.n] = it }
         persist()
+    }
+
+    // 清空数据：排在前面还没写完的存档先写完，再清掉内存里和手机文件里的全部自定义组件，免得清完又被写回来
+    fun wipe(context: Context) {
+        val f = file ?: File(context.applicationContext.filesDir, "custom_widget_instances.json")
+        cwIo.submit(
+            Runnable {
+                map.clear()
+                try {
+                    File(f.parentFile, f.name + ".tmp").delete()
+                    f.delete()
+                } catch (e: Exception) {
+                    // 删不掉的话，下次清空再试
+                }
+            },
+        ).get()
     }
 
     fun setSize(n: Int, cols: Int, rows: Int) {

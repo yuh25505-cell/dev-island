@@ -52,6 +52,7 @@ private fun rejectText(reason: RejectReason): String = when (reason) {
     RejectReason.VERSION_MISMATCH_FOR_MERGE -> "备份版本和现在不同，请选择覆盖"
     RejectReason.READ_FAILED -> "读取文件失败"
     RejectReason.HAS_PROBLEMS -> "备份里有对不上的内容"
+    RejectReason.SAFETY_BACKUP_FAILED -> "导入前给现在的数据做备份失败，已取消，现有数据没有动"
 }
 
 private fun problemText(problem: BackupProblem): String = when (problem.kind) {
@@ -93,6 +94,7 @@ fun BackupScreen(onBack: () -> Unit) {
     var previewUri by remember { mutableStateOf<Uri?>(null) }
     var previewMode by remember { mutableStateOf<ImportMode?>(null) }
     var previewData by remember { mutableStateOf<BackupPreview?>(null) }
+    var exportConfirmOn by remember { mutableStateOf(false) }
 
     val showToast: (String) -> Unit = {
         toastText = it
@@ -201,7 +203,7 @@ fun BackupScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(20.dp))
             SettingsGroup {
                 SettingsActionRow(title = "导出备份", enabled = !busy, divider = true) {
-                    exportBackup.launch("island-backup-${stamp()}.zip")
+                    exportConfirmOn = true
                 }
                 SettingsActionRow(title = "导入备份", enabled = !busy) {
                     pickBackup.launch(arrayOf("*/*"))
@@ -217,6 +219,20 @@ fun BackupScreen(onBack: () -> Unit) {
                 }
             }
         }
+
+        IosConfirmDialog(
+            visible = exportConfirmOn,
+            title = "导出备份",
+            message = "备份里有你的全部内容，包括接口密钥，请自己收好，不要发给别人",
+            cancelText = "取消",
+            confirmText = "继续导出",
+            destructive = false,
+            onConfirm = {
+                exportConfirmOn = false
+                exportBackup.launch("island-backup-${stamp()}.zip")
+            },
+            onDismiss = { exportConfirmOn = false },
+        )
 
         val backupUri = pendingBackup
         IosActionSheet(

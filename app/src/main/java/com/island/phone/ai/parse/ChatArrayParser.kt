@@ -5,16 +5,19 @@ package com.island.phone.ai.parse
 //
 // 结果怎么看：
 // · Ok，里面有消息：照常显示；
-// · Ok，里面是空的：模型明明白白写了 []，是「看了不回」；
+// · Ok，里面只有一个 SilentRead：私聊或群聊里 TA 已读不回，带着内心活动；
+// · Ok，里面是空的：只会出现在主动发消息、查岗、一起听歌这几个场景，模型明明白白写了 []，是「这次不发」；
 // · Failed：这一次请求失败（空回复、整段拒绝、整段解析失败、每一项都被丢掉），交给降级和重试。
 //   空回复不当作「看了不回」。
+//   私聊和群聊里写了 []、或者写了没有内心活动的已读不回，原因是 NO_THOUGHT：TA 已读不回就必须有内心活动，
+//   不能调用了模型却什么都没返回。
 object ChatArrayParser {
 
     fun parse(raw: String, ctx: ChatContext): ParseOutcome<List<ChatMessage>> {
         val reader = ChatItemReader(ctx)
         return when (val json = JsonReply.parse(raw)) {
             is ParseOutcome.Failed -> whenFailed(json, raw, reader)
-            is ParseOutcome.Ok -> fromJson(json.value, json.rescued, reader)
+            is ParseOutcome.Ok -> fromJson(json.value, json.rescued, reader, ctx)
         }
     }
 
@@ -35,22 +38,54 @@ object ChatArrayParser {
         parsed: ParsedJson,
         rescued: Boolean,
         reader: ChatItemReader,
+        ctx: ChatContext,
     ): ParseOutcome<List<ChatMessage>> {
         val items = ShapeFix.asItems(parsed.values, listOf("messages", "list"))
             ?: return ParseOutcome.Failed(FailReason.UNPARSEABLE, "认出了结构，但不是消息")
-        // 明明白白写的 []：看了不回
-        if (items.isEmpty()) return ParseOutcome.Ok(emptyList(), rescued)
+        val needThought = ChatSilent.allowedIn(ctx.scene)
+
+        if (items.isEmpty()) {
+            // 私聊、群聊里已读不回必须带内心活动，光写 [] 不行
+            if (needThought) return ParseOutcome.Failed(FailReason.NO_THOUGHT, "写了 []，没有内心活动")
+            // 其余场景：明明白白写的 []，这次不发
+            return ParseOutcome.Ok(emptyList(), rescued)
+        }
 
         val out = ArrayList<ChatMessage>()
+        val silents = ArrayList<SilentRead>()
+        var sawSilent = false
         var dropped = 0
         for (item in items) {
+            if (needThought && ChatSilent.isSilent(item)) {
+                sawSilent = true
+                val s = ChatSilent.read(item, ctx)
+                if (s == null) dropped++ else silents.add(s)
+                continue
+            }
             val m = reader.read(item)
             if (m == null) dropped++ else out.add(m)
         }
-        // 写了东西，但每一项都被丢掉（比如全是替{{user}}发的）：不是「看了不回」，当失败
-        if (out.isEmpty()) {
-            return ParseOutcome.Failed(FailReason.INVALID, "每一项都被丢掉了")
+
+        // 既回了消息又写了已读不回：以回了消息为准，已读不回丢掉
+        if (out.isNotEmpty()) {
+            val extra = silents.size
+            return ParseOutcome.Ok(
+                out,
+                rescued = rescued || reader.fixed || extra > 0,
+                dropped = dropped + extra,
+            )
         }
-        return ParseOutcome.Ok(out, rescued = rescued || reader.fixed, dropped = dropped)
+        // 只有已读不回：留一个，多写的丢掉
+        if (silents.isNotEmpty()) {
+            return ParseOutcome.Ok(
+                listOf(silents[0]),
+                rescued = rescued || silents.size > 1,
+                dropped = dropped + silents.size - 1,
+            )
+        }
+        // 写了已读不回，但没有内心活动（或说话人不对）
+        if (sawSilent) return ParseOutcome.Failed(FailReason.NO_THOUGHT, "已读不回没有内心活动")
+        // 写了东西，但每一项都被丢掉（比如全是替{{user}}发的）：不是「看了不回」，当失败
+        return ParseOutcome.Failed(FailReason.INVALID, "每一项都被丢掉了")
     }
 }

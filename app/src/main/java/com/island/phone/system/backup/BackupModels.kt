@@ -9,6 +9,7 @@ enum class RejectReason {
     VERSION_MISMATCH_FOR_MERGE,
     READ_FAILED,
     HAS_PROBLEMS,
+    SAFETY_BACKUP_FAILED,
 }
 
 sealed interface ImportResult {

@@ -1,6 +1,7 @@
 package com.island.phone.system.backup
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import com.island.phone.data.db.DB_NAME
 import com.island.phone.data.db.DB_VERSION
@@ -11,6 +12,7 @@ import com.island.phone.data.files.settingsFile
 import com.island.phone.data.preset.PresetMigrator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.InputStream
@@ -26,8 +28,13 @@ private const val MEDIA_PREFIX = "media/"
 private const val BACKUP_FORMAT = "island-backup"
 private const val KEEP_AUTO_BACKUPS = 3
 
+// 备份格式第 3 版起，桌面布局、桌面组件、自定义组件这几处单独存档也一起打包
+private const val FORMAT_VERSION = 3
+private const val FORMAT_WITH_EXTRAS = 3
+
 // 清单里记下「预设迁移状态」的键，覆盖导入时把它一起恢复
 private const val MANIFEST_PRESET_STATE = "presetMigration"
+private const val MANIFEST_EXTRAS = "extras"
 
 private class Checked(val reject: RejectReason?, val manifest: JSONObject?)
 
@@ -36,18 +43,25 @@ class BackupManager(
     private val database: IslandDatabase,
 ) {
 
+    // 先在手机里做好一份并检查完整，确认没问题才写到你选的位置
     suspend fun exportTo(target: Uri): Boolean = withContext(Dispatchers.IO) {
-        runCatching {
-            val stream = context.contentResolver.openOutputStream(target)
-                ?: error("cannot open target")
-            stream.use { writeZip(it) }
-        }.isSuccess
+        val temp = File(context.cacheDir, "export_backup.zip")
+        try {
+            if (!buildBackup(temp)) return@withContext false
+            val stream = context.contentResolver.openOutputStream(target) ?: return@withContext false
+            stream.use { out -> temp.inputStream().use { it.copyTo(out) } }
+            true
+        } catch (e: Exception) {
+            false
+        } finally {
+            temp.delete()
+        }
     }
 
     suspend fun autoBackup(): File? = withContext(Dispatchers.IO) {
         val dir = context.autoBackupDir()
         val file = File(dir, "backup-${System.currentTimeMillis()}.zip")
-        val ok = runCatching { file.outputStream().use { writeZip(it) } }.isSuccess
+        val ok = runCatching { buildBackup(file) }.getOrDefault(false)
         if (!ok) {
             file.delete()
             return@withContext null
@@ -97,7 +111,10 @@ class BackupManager(
             }
             val skip = skipProblems && preview.hasProblems
 
-            autoBackup()
+            // 导入前先把现在的数据自动备份一次；备份不成功就不动现有数据
+            if (autoBackup() == null) {
+                return@withContext ImportResult.Rejected(RejectReason.SAFETY_BACKUP_FAILED)
+            }
 
             when (mode) {
                 ImportMode.OVERWRITE -> overwrite(temp, checked.manifest, skip)
@@ -161,15 +178,36 @@ class BackupManager(
         }
     }
 
+    // 覆盖导入：先把要换进来的东西全部准备好放在旁边，准备成功了才动现有数据。准备阶段出错，现有数据原样不动
     private fun overwrite(temp: File, manifest: JSONObject?, purgeBadGrants: Boolean): ImportResult {
         if (purgeBadGrants) BackupScanner.purgeBadGrants(File(temp, DB_ENTRY).absolutePath)
 
         val dbPath = context.getDatabasePath(DB_NAME)
+        val dbIncoming = File(dbPath.path + ".incoming")
+        val media = context.mediaDir()
+        val mediaIncoming = File(context.filesDir, "media_incoming")
+        val mediaOld = File(context.filesDir, "media_old")
+
+        try {
+            dbIncoming.delete()
+            File(temp, DB_ENTRY).copyTo(dbIncoming, overwrite = true)
+            mediaIncoming.deleteRecursively()
+            mediaIncoming.mkdirs()
+            copyTree(File(temp, MEDIA_PREFIX.trimEnd('/')), mediaIncoming, overwrite = true)
+        } catch (e: Exception) {
+            dbIncoming.delete()
+            mediaIncoming.deleteRecursively()
+            return ImportResult.Rejected(RejectReason.BROKEN_DATA)
+        }
+
         database.close()
         File(dbPath.path + "-wal").delete()
         File(dbPath.path + "-shm").delete()
         dbPath.delete()
-        File(temp, DB_ENTRY).copyTo(dbPath, overwrite = true)
+        if (!dbIncoming.renameTo(dbPath)) {
+            dbIncoming.copyTo(dbPath, overwrite = true)
+            dbIncoming.delete()
+        }
 
         val settings = File(temp, SETTINGS_ENTRY)
         if (settings.exists()) {
@@ -178,10 +216,29 @@ class BackupManager(
             settings.copyTo(target, overwrite = true)
         }
 
-        val media = context.mediaDir()
-        media.deleteRecursively()
-        media.mkdirs()
-        copyTree(File(temp, MEDIA_PREFIX.trimEnd('/')), media, overwrite = true)
+        // 桌面布局、桌面组件、自定义组件：备份里有就换回来；新格式的备份里没有，说明备份时本来就是空的，现在的也清掉
+        val hasExtrasFormat = (manifest?.optInt("formatVersion", 1) ?: 1) >= FORMAT_WITH_EXTRAS
+        BackupExtras.files.forEach { relative ->
+            val source = File(temp, BackupExtras.PREFIX + relative)
+            val target = File(context.filesDir, relative)
+            if (source.isFile) {
+                target.parentFile?.mkdirs()
+                source.copyTo(target, overwrite = true)
+                File(target.path + ".tmp").delete()
+            } else if (hasExtrasFormat) {
+                target.delete()
+                File(target.path + ".tmp").delete()
+            }
+        }
+
+        mediaOld.deleteRecursively()
+        media.renameTo(mediaOld)
+        if (!mediaIncoming.renameTo(media)) {
+            media.mkdirs()
+            copyTree(mediaIncoming, media, overwrite = true)
+            mediaIncoming.deleteRecursively()
+        }
+        mediaOld.deleteRecursively()
 
         // 预设迁移状态跟着备份走：备份里没记（旧备份）就清空，下次启动由迁移工具自己判断要不要搬
         PresetMigrator.writeState(context, manifest?.optString(MANIFEST_PRESET_STATE, "").orEmpty())
@@ -214,16 +271,67 @@ class BackupManager(
         return ImportResult.Merged
     }
 
-    private fun writeZip(out: OutputStream) {
-        database.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
+    // 做一份完整备份：数据库先抄一份并检查没坏，再打包，最后把打好的包再读一遍确认完整。成功返回 true
+    private fun buildBackup(dest: File): Boolean {
+        val snapshot = File(context.cacheDir, "backup_snapshot_${System.nanoTime()}.db")
+        try {
+            if (!snapshotDatabase(snapshot)) return false
+            dest.parentFile?.mkdirs()
+            val extras = BackupExtras.files.filter { File(context.filesDir, it).isFile }
+            val hasSettings = context.settingsFile().isFile
+            dest.outputStream().use { writeZip(it, snapshot, extras) }
+            val expected = ArrayList<String>()
+            expected.add(MANIFEST_ENTRY)
+            expected.add(DB_ENTRY)
+            if (hasSettings) expected.add(SETTINGS_ENTRY)
+            extras.forEach { expected.add(BackupExtras.PREFIX + it) }
+            return verifyZip(dest, expected)
+        } catch (e: Exception) {
+            return false
+        } finally {
+            snapshot.delete()
+            File(snapshot.path + "-wal").delete()
+            File(snapshot.path + "-shm").delete()
+        }
+    }
 
+    // 把数据库抄到临时文件。抄的时候数据库可能正好在写，所以抄完检查一遍，坏了就重抄，最多 3 次
+    private fun snapshotDatabase(target: File): Boolean {
+        val source = context.getDatabasePath(DB_NAME)
+        repeat(3) {
+            database.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
+            target.delete()
+            source.copyTo(target, overwrite = true)
+            if (databaseIsHealthy(target)) return true
+        }
+        return false
+    }
+
+    // 只有检查明确说「坏了」才算坏；检查本身打不开时不拦着，改看文件头对不对
+    private fun databaseIsHealthy(file: File): Boolean {
+        return try {
+            SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+                db.rawQuery("PRAGMA quick_check", null).use { c -> c.moveToFirst() && c.getString(0) == "ok" }
+            }
+        } catch (e: Exception) {
+            looksLikeSqlite(file)
+        } finally {
+            File(file.path + "-wal").delete()
+            File(file.path + "-shm").delete()
+        }
+    }
+
+    private fun writeZip(out: OutputStream, snapshot: File, extras: List<String>) {
         ZipOutputStream(out.buffered()).use { zip ->
             zip.putNextEntry(ZipEntry(MANIFEST_ENTRY))
-            zip.write(buildManifest().toByteArray(Charsets.UTF_8))
+            zip.write(buildManifest(extras).toByteArray(Charsets.UTF_8))
             zip.closeEntry()
 
-            addFile(zip, context.getDatabasePath(DB_NAME), DB_ENTRY)
+            addFile(zip, snapshot, DB_ENTRY)
             addFile(zip, context.settingsFile(), SETTINGS_ENTRY)
+            extras.forEach { relative ->
+                addFile(zip, File(context.filesDir, relative), BackupExtras.PREFIX + relative)
+            }
 
             val media = context.mediaDir()
             media.walkTopDown().filter { it.isFile }.forEach { file ->
@@ -233,16 +341,41 @@ class BackupManager(
         }
     }
 
-    private fun buildManifest(): String {
+    // 把打好的包从头到尾读一遍（读坏了会报错），再确认该有的文件都在
+    private fun verifyZip(file: File, expected: List<String>): Boolean {
+        return runCatching {
+            val seen = HashSet<String>()
+            val sink = ByteArray(16 * 1024)
+            ZipInputStream(file.inputStream().buffered()).use { zip ->
+                var entry = zip.nextEntry
+                while (entry != null) {
+                    if (!entry.isDirectory) {
+                        seen.add(entry.name)
+                        while (zip.read(sink) >= 0) {
+                            // 只是读一遍，检查有没有损坏
+                        }
+                    }
+                    zip.closeEntry()
+                    entry = zip.nextEntry
+                }
+            }
+            expected.all { it in seen }
+        }.getOrDefault(false)
+    }
+
+    private fun buildManifest(extras: List<String>): String {
         val versionName = runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
         }.getOrNull().orEmpty()
+        val extraList = JSONArray()
+        extras.forEach { extraList.put(it) }
         return JSONObject()
             .put("format", BACKUP_FORMAT)
-            .put("formatVersion", 2)
+            .put("formatVersion", FORMAT_VERSION)
             .put("dbVersion", DB_VERSION)
             .put("appVersion", versionName)
             .put(MANIFEST_PRESET_STATE, PresetMigrator.readState(context))
+            .put(MANIFEST_EXTRAS, extraList)
             .put("createdAt", System.currentTimeMillis())
             .toString()
     }
@@ -261,7 +394,7 @@ class BackupManager(
             while (entry != null) {
                 val name = entry.name
                 val allowed = name == MANIFEST_ENTRY || name == DB_ENTRY ||
-                    name == SETTINGS_ENTRY || name.startsWith(MEDIA_PREFIX)
+                    name == SETTINGS_ENTRY || name.startsWith(MEDIA_PREFIX) || BackupExtras.isKnown(name)
                 if (!entry.isDirectory && allowed) {
                     val dest = File(root, name).canonicalFile
                     if (dest.path.startsWith(root.path + File.separator)) {
